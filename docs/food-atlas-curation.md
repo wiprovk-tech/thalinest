@@ -23,11 +23,13 @@ Each dish record carries its source label and URL. General references are labell
 
 - 6 broad food regions.
 - 36 existing state and Union Territory taxonomy records.
-- 72 regional-dish references: two starter examples per state/UT.
+- 72 starter regional-dish references: two initial examples per state/UT.
+- 8 supplementary sweet and festival-food references (Sakkarai Pongal, Ada Pradhaman, Sukhdi, Puran Poli, Payesh, Chhena Poda, Thekua and Til Pitha).
+- 80 regional-dish references in total.
 - 12 controlled categories.
 - All 72 entries are marked `needs_local_review`.
 
-The initial coverage is intentionally even at the state/UT level. It should not be read as an exhaustive or proportional map of culinary diversity. The two entries per jurisdiction are only a first index. Some categories (for example sweets and festival foods) need further seeding; a category with zero entries is not a claim that the region has no such foods.
+The first 72 records provide an intentionally even baseline of two state/UT-linked examples each; the additional eight sweets/festival foods begin to deepen selected traditions. This is not an exhaustive or proportional map of culinary diversity. Category depth remains uneven and is not a claim that a region has no dishes in a sparsely populated category.
 
 ## Taxonomy
 
