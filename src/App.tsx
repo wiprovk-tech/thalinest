@@ -611,7 +611,7 @@ function App() {
     return (
       <article className="recipe-card" key={recipe.id}>
         <button className="recipe-image-button" onClick={() => setSelectedRecipe(recipe)} aria-label={`View ${recipe.name}`}>
-          {recipe.imageUrl && <img src={recipe.imageUrl} alt={recipe.name} loading="lazy" />}
+          {recipe.imageUrl ? <img src={recipe.imageUrl} alt={recipe.name} loading="lazy" /> : <span className="recipe-image-fallback" aria-hidden="true"><ChefHat size={30}/><small>{recipe.state || recipe.region || "Indian home food"}</small></span>}
           <span className="image-time"><Clock3 size={13} /> {recipe.prepMinutes + recipe.cookMinutes} min</span>
         </button>
         <div className="recipe-card-body">
@@ -784,7 +784,7 @@ function App() {
       {selectedRecipe && <div className="sheet-backdrop recipe-backdrop" role="presentation" onClick={() => setSelectedRecipe(null)}>
         <section className="recipe-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
           <button className="modal-close icon-button" onClick={() => setSelectedRecipe(null)} aria-label="Close"><X size={20}/></button>
-          {selectedRecipe.imageUrl && <img className="modal-image" src={selectedRecipe.imageUrl} alt={selectedRecipe.name}/>}
+          {selectedRecipe.imageUrl ? <img className="modal-image" src={selectedRecipe.imageUrl} alt={selectedRecipe.name}/> : <div className="modal-image recipe-modal-placeholder" aria-hidden="true"><ChefHat size={42}/><span>{selectedRecipe.state || selectedRecipe.region}</span></div>}
           <div className="modal-body"><span className="eyebrow muted-eyebrow">{selectedRecipe.state} · {selectedRecipe.cuisine}</span><h2>{selectedRecipe.name}</h2><p>{selectedRecipe.description}</p>
             {(selectedRecipe.sourceName || selectedRecipe.sourceUrl) && <div className="recipe-reference-note"><strong>Regional food reference</strong><span>{selectedRecipe.sourceName || "Regional food reference"}. The reference supports the dish’s regional context; the household quantities and method are a ThaliNest adaptation, not a verified canonical recipe.</span>{selectedRecipe.sourceUrl && <a href={selectedRecipe.sourceUrl} target="_blank" rel="noreferrer">Read the source</a>}</div>}
             <p className="recipe-editorial-note">{selectedRecipe.editorialStatus === "review_pending" ? "Editorial draft · This guide has not yet been reviewed by a cook from this region. Quantities and method are ThaliNest starting points; local ingredients, methods and proportions may differ." : "Home-style guide · Quantities are starting points. Local cooks may use different ingredients, proportions and methods."}</p>
