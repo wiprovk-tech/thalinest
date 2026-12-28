@@ -1190,3 +1190,11 @@ small,.eyebrow,.muted-eyebrow { font-size:var(--text-xs); }
   .planner-page h2,.planner-focus-heading h2 { font-size:1.375rem; }
   .planner-meal-details>strong { font-size:.875rem; }
 }
+
+
+/* Let the Home shelf reveal the full, diverse recipe collection on demand. */
+.recipe-catalogue-actions{display:flex;justify-content:center;margin-top:16px;padding-bottom:4px}
+.recipe-reference-note{display:flex;flex-direction:column;gap:6px;margin:14px 0;padding:12px 14px;border:1px solid #eadfd6;border-radius:12px;background:#fbf8f4;color:#66594e;font-size:11px;line-height:1.55}
+.recipe-reference-note strong{font-size:11px;color:#493d33}
+.recipe-reference-note a{color:var(--red);font-weight:700;text-decoration:none}
+.recipe-editorial-note{font-size:11px;color:#777;line-height:1.5;margin:10px 0 14px}
