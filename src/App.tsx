@@ -85,7 +85,7 @@ function App() {
   const [draftPreferences, setDraftPreferences] = useState<Preference>(preferences);
   const [locationRegion, setLocationRegion] = useState(() => readStorage(locationRegionKey, ""));
   const [locationStatus, setLocationStatus] = useState<"checking" | "ready" | "unavailable">("checking");
-  const [regionPreferenceManual, setRegionPreferenceManual] = useState(() => readStorage(manualRegionKey, Boolean(readStorage<Preference>(preferenceKey, initialPreferences).region)));
+  const [regionPreferenceManual, setRegionPreferenceManual] = useState(() => readStorage(manualRegionKey, false));
   const [filterOpen, setFilterOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [savedIds, setSavedIds] = useState<string[]>(() => readStorage(savedKey, []));
@@ -189,11 +189,17 @@ function App() {
   useEffect(() => localStorage.setItem(manualRegionKey, JSON.stringify(regionPreferenceManual)), [regionPreferenceManual]);
 
   useEffect(() => {
+    // Location is a discovery hint, not an automatic cuisine restriction.
+    // Start with all-India recommendations unless the user explicitly chooses a region.
+    if (!regionPreferenceManual) {
+      setPreferences((current) => current.region || current.cuisine
+        ? { ...current, region: "", cuisine: "" }
+        : current);
+    }
     if (regionPreferenceManual) { setLocationStatus(locationRegion ? "ready" : "unavailable"); return; }
     const cachedRegion = readStorage(locationRegionKey, "");
     if (cachedRegion) {
       setLocationRegion(cachedRegion); setLocationStatus("ready");
-      setPreferences((current) => current.region ? current : { ...current, region: cachedRegion });
       return;
     }
     if (!navigator.geolocation) { setLocationStatus("unavailable"); return; }
@@ -201,10 +207,9 @@ function App() {
       const detected = foodRegionFromCoordinates(position.coords.latitude, position.coords.longitude);
       if (!detected) { setLocationStatus("unavailable"); return; }
       setLocationRegion(detected); localStorage.setItem(locationRegionKey, detected);
-      setPreferences((current) => current.region ? current : { ...current, region: detected });
       setLocationStatus("ready");
     }, () => setLocationStatus("unavailable"), { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 });
-  }, []);
+  }, [regionPreferenceManual]);
   useEffect(() => { if (!authUser) localStorage.setItem(savedKey, JSON.stringify(savedIds)); }, [savedIds, authUser]);
   useEffect(() => localStorage.setItem(shoppingKey, JSON.stringify(shoppingItems)), [shoppingItems]);
   useEffect(() => { if (!authUser) localStorage.setItem(pantryKey, JSON.stringify(pantryItems)); }, [pantryItems, authUser]);
@@ -430,7 +435,7 @@ function App() {
     const client = supabase; if (!client) return;
     let active = true;
     async function loadRecipes() {
-      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).limit(100);
+      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).order("name").limit(200);
       if (!active || error || !recipeRows?.length) { if (error) console.warn("Unable to load published recipes:", error); return; }
       const recipeIds = recipeRows.map((row) => row.id);
       const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
@@ -461,6 +466,7 @@ function App() {
         return {
           id: row.id, name: row.name, description: row.description ?? "", region: row.food_regions?.name ?? "", state: row.states?.name ?? "", cuisine: row.cuisines?.name ?? "",
           foodType: row.food_type === "egg" || row.food_type === "non_vegetarian" ? row.food_type : "vegetarian",
+          sourceName: row.source_name ?? "", sourceUrl: row.source_url ?? "",
           mealTypes: (row.meal_types ?? []).filter((value): value is Recipe["mealTypes"][number] => validMealTypes.has(value)),
           prepMinutes: row.prep_minutes ?? 0, cookMinutes: row.cook_minutes ?? 0, servings: row.servings ?? 2, imageUrl: row.image_url ?? "", tags: [],
           ingredients: amounts.map((item) => item.name), ingredientAmounts: amounts, steps: stepsByRecipe.get(row.id) ?? [],
@@ -838,6 +844,8 @@ function App() {
           <button className="modal-close icon-button" onClick={() => setSelectedRecipe(null)} aria-label="Close"><X size={20}/></button>
           {selectedRecipe.imageUrl && <img className="modal-image" src={selectedRecipe.imageUrl} alt={selectedRecipe.name}/>}
           <div className="modal-body"><span className="eyebrow muted-eyebrow">{selectedRecipe.state} · {selectedRecipe.cuisine}</span><h2>{selectedRecipe.name}</h2><p>{selectedRecipe.description}</p>
+            <p className="recipe-description">A practical home-style guide for the stated servings. Seasoning, texture and accompaniments vary between households and local traditions.</p>
+            {selectedRecipe.sourceName && <div className="recipe-reference-note"><strong>Food heritage reference</strong><span>{selectedRecipe.sourceName}. This reference supports the dish’s regional context; the quantities and method are ThaliNest’s home-style adaptation.</span>{selectedRecipe.sourceUrl && <a href={selectedRecipe.sourceUrl} target="_blank" rel="noreferrer">Read the reference</a>}</div>}
             <div className="recipe-facts"><span><Clock3 size={15}/> {selectedRecipe.prepMinutes + selectedRecipe.cookMinutes} min</span><span><Utensils size={15}/> {selectedRecipe.servings} servings</span></div>
             <h3>Ingredients</h3><ul className="ingredient-list">{selectedRecipe.ingredients.map((ingredient) => <li key={ingredient}>{ingredient}</li>)}</ul>
             <h3>Cooking steps</h3><ol className="steps-list">{selectedRecipe.steps.map((step) => <li key={step}>{step}</li>)}</ol>
