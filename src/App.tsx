@@ -500,7 +500,12 @@ function App() {
   const weekRangeLabel = `${formatDayLabel(planWeekStart).date} – ${formatDayLabel(addDaysISO(planWeekStart, 6)).date}`;
   const activePlanDay = weekDays.find((day) => day.isoDate === activePlanDate) ?? weekDays[0];
   const activeDayAssignments = planAssignments.filter((item) => item.mealDate === activePlanDay?.isoDate);
-  const plannedMealsThisWeek = planAssignments.filter((item) => item.mealDate >= planWeekStart && item.mealDate <= addDaysISO(planWeekStart, 6)).length;
+  const weekAssignments = planAssignments.filter((item) => item.mealDate >= planWeekStart && item.mealDate <= addDaysISO(planWeekStart, 6));
+  const plannedMealsThisWeek = weekAssignments.length;
+  const weekRecipeIds = new Set(weekAssignments.map((item) => item.recipeId));
+  const weekRecipes = recipes.filter((item) => weekRecipeIds.has(item.id));
+  const weekCuisineCount = new Set(weekRecipes.map((item) => item.cuisine).filter(Boolean)).size;
+  const weekStateCount = new Set(weekRecipes.map((item) => item.state).filter(Boolean)).size;
   const planProgress = Math.min(100, Math.round((plannedMealsThisWeek / 21) * 100));
   const mealPickerRecipes = useMemo(() => {
     if (!mealPicker) return [];
@@ -681,7 +686,7 @@ function App() {
               <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
             </button>
           </div>
-          <p className="recipe-meta">{[recipe.cuisine || recipe.state || recipe.region, recipe.foodType.replace("_", " "), recipe.mealTypes[0]].filter(Boolean).join(" · ")}</p>
+          <p className="recipe-meta">{[recipe.cuisine || recipe.state || recipe.region, recipe.foodType.replace("_", " "), recipe.mealTypes[0], "home-style guide"].filter(Boolean).join(" · ")}</p>
           <p className="recipe-description">{recipe.description}</p>
           <button className="text-action" onClick={() => setSelectedRecipe(recipe)}>View recipe <ArrowRight size={14} /></button>
         </div>
@@ -760,7 +765,7 @@ function App() {
         {activeTab === "plan" && <section className="page-section planner-page">
           <header className="planner-hero">
             <div className="planner-hero-eyebrow"><span className="eyebrow muted-eyebrow">YOUR HOUSEHOLD MENU</span><span className="planner-region-chip"><MapPin size={13} /> {preferences.region || "All India"}</span></div>
-            <div className="planner-hero-heading"><div><h1>Your week,<br /><em>at your table.</em></h1><p>Three simple choices a day. Make the menu yours, one meal at a time.</p></div><div className="planner-progress-ring" aria-label={`${plannedMealsThisWeek} of 21 meals planned`}><strong>{plannedMealsThisWeek}<small>/21</small></strong><span>meals planned</span></div></div>
+            <div className="planner-hero-heading"><div><h1>Your week,<br /><em>at your table.</em></h1><p>Three meals a day, drawing from regional home-food traditions across India. Make the menu yours, one meal at a time.</p><p className="recipe-meta">{weekRecipeIds.size} distinct dishes · {weekCuisineCount} cuisines · {weekStateCount} states in this week’s menu</p></div><div className="planner-progress-ring" aria-label={`${plannedMealsThisWeek} of 21 meals planned`}><strong>{plannedMealsThisWeek}<small>/21</small></strong><span>meals planned</span></div></div>
             <div className="planner-progress-track" aria-hidden="true"><span style={{ width: `${planProgress}%` }} /></div>
             <div className="planner-hero-footer">
               <div className="week-navigation planner-week-navigation"><button className="icon-button" onClick={() => { const next = addDaysISO(planWeekStart, -7); setPlanWeekStart(next); setActivePlanDate(next); }} aria-label="Previous week"><ChevronDown className="week-previous" size={17}/></button><strong>{weekRangeLabel}</strong><button className="icon-button" onClick={() => { const next = addDaysISO(planWeekStart, 7); setPlanWeekStart(next); setActivePlanDate(next); }} aria-label="Next week"><ChevronDown className="week-next" size={17}/></button><button className="week-today" onClick={() => { const today = toLocalISODate(new Date()); setPlanWeekStart(getMondayISO()); setActivePlanDate(today); }}>This week</button></div>
@@ -844,7 +849,7 @@ function App() {
           <button className="modal-close icon-button" onClick={() => setSelectedRecipe(null)} aria-label="Close"><X size={20}/></button>
           {selectedRecipe.imageUrl && <img className="modal-image" src={selectedRecipe.imageUrl} alt={selectedRecipe.name}/>}
           <div className="modal-body"><span className="eyebrow muted-eyebrow">{selectedRecipe.state} · {selectedRecipe.cuisine}</span><h2>{selectedRecipe.name}</h2><p>{selectedRecipe.description}</p>
-            <p className="recipe-description">A practical home-style guide for the stated servings. Seasoning, texture and accompaniments vary between households and local traditions.</p>
+            <p className="recipe-description">A practical home-style guide for the stated servings; it has not yet been locally reviewed. Quantities are starting points, and seasoning, texture and accompaniments vary between households and traditions.</p>
             {selectedRecipe.sourceName && <div className="recipe-reference-note"><strong>Food heritage reference</strong><span>{selectedRecipe.sourceName}. This reference supports the dish’s regional context; the quantities and method are ThaliNest’s home-style adaptation.</span>{selectedRecipe.sourceUrl && <a href={selectedRecipe.sourceUrl} target="_blank" rel="noreferrer">Read the reference</a>}</div>}
             <div className="recipe-facts"><span><Clock3 size={15}/> {selectedRecipe.prepMinutes + selectedRecipe.cookMinutes} min</span><span><Utensils size={15}/> {selectedRecipe.servings} servings</span></div>
             <h3>Ingredients</h3><ul className="ingredient-list">{selectedRecipe.ingredients.map((ingredient) => <li key={ingredient}>{ingredient}</li>)}</ul>
