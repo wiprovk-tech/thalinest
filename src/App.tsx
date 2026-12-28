@@ -375,7 +375,7 @@ function App() {
     const client = supabase; if (!client) return;
     let active = true;
     async function loadRecipes() {
-      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,source_name,source_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).order("name").limit(200);
+      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,source_name,source_url,categories,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).order("name").limit(200);
       if (!active || error || !recipeRows?.length) { if (error) console.warn("Unable to load published recipes:", error); return; }
       const recipeIds = recipeRows.map((row) => row.id);
       const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
@@ -404,7 +404,7 @@ function App() {
           return [{ ingredientId: ingredient.id, name: ingredient.name, category: ingredient.category, quantity: item.quantity ?? 0, unit: item.unit }];
         });
         return {
-          id: row.id, name: row.name, description: row.description ?? "", region: row.food_regions?.name ?? "", state: row.states?.name ?? "", cuisine: row.cuisines?.name ?? "", sourceName: row.source_name ?? "", sourceUrl: row.source_url ?? "",
+          id: row.id, name: row.name, description: row.description ?? "", region: row.food_regions?.name ?? "", state: row.states?.name ?? "", cuisine: row.cuisines?.name ?? "", sourceName: row.source_name ?? "", sourceUrl: row.source_url ?? "", editorialStatus: (row.categories ?? []).includes("editorial_review_pending") ? "review_pending" : undefined,
           foodType: row.food_type === "egg" || row.food_type === "non_vegetarian" ? row.food_type : "vegetarian",
           mealTypes: (row.meal_types ?? []).filter((value): value is Recipe["mealTypes"][number] => validMealTypes.has(value)),
           prepMinutes: row.prep_minutes ?? 0, cookMinutes: row.cook_minutes ?? 0, servings: row.servings ?? 2, imageUrl: row.image_url ?? "", tags: [],
@@ -621,7 +621,7 @@ function App() {
               <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
             </button>
           </div>
-          <p className="recipe-meta">{[recipe.cuisine || recipe.state || recipe.region, recipe.foodType.replace("_", " "), recipe.mealTypes[0]].filter(Boolean).join(" · ")}</p>
+          <p className="recipe-meta">{[recipe.cuisine || recipe.state || recipe.region, recipe.foodType.replace("_", " "), recipe.mealTypes[0]].filter(Boolean).join(" · ")}</p>{recipe.editorialStatus === "review_pending" && <span className="recipe-review-status">Local cook review pending</span>}
           <p className="recipe-description">{recipe.description}</p>
           <button className="text-action" onClick={() => setSelectedRecipe(recipe)}>View recipe <ArrowRight size={14} /></button>
         </div>
@@ -786,7 +786,7 @@ function App() {
           {selectedRecipe.imageUrl && <img className="modal-image" src={selectedRecipe.imageUrl} alt={selectedRecipe.name}/>}
           <div className="modal-body"><span className="eyebrow muted-eyebrow">{selectedRecipe.state} · {selectedRecipe.cuisine}</span><h2>{selectedRecipe.name}</h2><p>{selectedRecipe.description}</p>
             {(selectedRecipe.sourceName || selectedRecipe.sourceUrl) && <div className="recipe-reference-note"><strong>Regional food reference</strong><span>{selectedRecipe.sourceName || "Regional food reference"}. The reference supports the dish’s regional context; the household quantities and method are a ThaliNest adaptation, not a verified canonical recipe.</span>{selectedRecipe.sourceUrl && <a href={selectedRecipe.sourceUrl} target="_blank" rel="noreferrer">Read the source</a>}</div>}
-            <p className="recipe-editorial-note">Home-style guide · Quantities are starting points. Local cooks may use different ingredients, proportions and methods.</p>
+            <p className="recipe-editorial-note">{selectedRecipe.editorialStatus === "review_pending" ? "Editorial draft · This guide has not yet been reviewed by a cook from this region. Quantities and method are ThaliNest starting points; local ingredients, methods and proportions may differ." : "Home-style guide · Quantities are starting points. Local cooks may use different ingredients, proportions and methods."}</p>
             <div className="recipe-facts"><span><Clock3 size={15}/> {selectedRecipe.prepMinutes + selectedRecipe.cookMinutes} min</span><span><Utensils size={15}/> {selectedRecipe.servings} servings</span></div>
             <h3>Ingredients</h3><ul className="ingredient-list">{selectedRecipe.ingredients.map((ingredient) => <li key={ingredient}>{ingredient}</li>)}</ul>
             <h3>Cooking steps</h3><ol className="steps-list">{selectedRecipe.steps.map((step) => <li key={step}>{step}</li>)}</ol>
