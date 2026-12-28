@@ -50,3 +50,12 @@
 - Applied a consistent, larger, accessible dropdown treatment to food preferences, pantry and Explore filters without changing the approved type system.
 - Added Google OAuth and phone-number SMS OTP flows to Supabase Auth; retained email/password sign-in and sign-up.
 - Documented the external Google OAuth, SMS provider, redirect URL and India DLT setup required before enabling these providers in production.
+
+## 2026-12-28 — Planner, authentication resilience and backend governance
+- Reworked the Plan tab into a focused daily menu: seven-day selector, weekly progress, household servings and large meal rows with image-led dish selection.
+- Fixed the app header to reserve its safe-area-aware height, so scrolling content no longer collides with the fixed top bar.
+- Added auth provider feature flags that fail closed until Supabase Google OAuth and phone/SMS providers are actually configured.
+- Added auth request timeouts, clearer user-facing errors and handling for OAuth callback errors.
+- Added a Node.js API scaffold with health and authenticated identity routes, JWT verification through Supabase Auth, CORS allowlisting and structured request logs.
+- Added migration-ledger PR checks and a manual, protected, main-branch-only database deployment workflow. Documented the required production environment secrets and review process.
+- Added operations documentation for environments, migrations, authentication diagnostics, logs, secrets and release checks.
