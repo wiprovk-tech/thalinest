@@ -90,3 +90,28 @@
   .meal-servings{grid-column:2/3}
   .day-meal{grid-template-columns:65px minmax(0,1fr);align-items:center}
 }
+
+.pantry-panel{background:#fff;border:1px solid #eee;border-radius:15px;padding:15px;margin:14px 0 18px}
+.pantry-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.pantry-panel-heading h2{font-size:15px;margin:0 0 4px;letter-spacing:-.3px}
+.pantry-panel-heading p{font-size:10px;color:#777;line-height:1.5;margin:0;max-width:470px}
+.pantry-count{background:#f5f5f5;color:#666;border-radius:999px;padding:6px 9px;font-size:9px;font-weight:700;white-space:nowrap}
+.pantry-entry-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(85px,.8fr) minmax(76px,.65fr) auto;gap:8px;align-items:end}
+.pantry-field{display:flex;flex-direction:column;gap:6px;font-size:10px;color:#777;font-weight:700;min-width:0}
+.pantry-field select,.pantry-field input{height:39px;width:100%;min-width:0;border:1px solid #e7e7e7;border-radius:9px;background:#fff;color:#333;font-size:11px;padding:0 9px}
+.pantry-add-button{height:39px;min-height:39px;padding:0 12px;white-space:nowrap}
+.pantry-stock-list{display:flex;flex-direction:column;margin-top:12px;border-top:1px solid #f0f0f0}
+.pantry-stock-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f4f4f4}
+.pantry-stock-name{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.pantry-stock-name strong{font-size:11px;color:#333}
+.pantry-stock-name small{font-size:9px;color:#999;text-transform:capitalize}
+.pantry-stock-quantity{font-size:11px;color:#47794c;white-space:nowrap}
+.pantry-remove-button{width:28px;height:28px;background:#fafafa;color:#888}
+.pantry-empty{font-size:10px;color:#999;padding:10px 0;margin:0}
+.pantry-footnote{font-size:9px;color:#999;line-height:1.45;margin:10px 0 0}
+@media(max-width:760px){
+  .pantry-entry-row{grid-template-columns:minmax(0,1fr) minmax(82px,.6fr) minmax(72px,.5fr);gap:7px}
+  .pantry-ingredient-field{grid-column:1/-1}
+  .pantry-add-button{grid-column:1/-1;width:100%}
+  .pantry-panel{padding:12px}
+}
