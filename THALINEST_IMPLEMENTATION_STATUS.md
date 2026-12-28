@@ -27,7 +27,11 @@ Last inspected: 2026-12-28
 ## Implemented on `feature/thalinest-foundation`
 
 - React + TypeScript + Vite responsive customer application and PWA shell.
-- Home, regional discovery, recipe cards/details, search and saved-recipes screens.
+- Home, a dedicated India-wide Explore food atlas, recipe cards/details, search and saved-recipes screens.
+- Food atlas browses 80 regional dish references across all 28 states and 8 Union Territories (36 state/UT records) and all 6 broad food regions. Its 12 categories include everyday meals, breakfast/tiffin, rice/millet, breads, dal/legumes, vegetable curries, fish/meat/eggs, snacks, sweets/festival foods, accompaniments, fermented foods, and soups/stews.
+- Explore filters by region, state/UT, category, meal slot, food type and text (dish, local name, state, region and common ingredients); detail view shows home context, common building blocks, cooking style and source attribution.
+- Regional dish references live in separate `regional_dishes` and `dish_categories` tables. They are intentionally not used by the grocery calculator until independently converted into measured, reviewed recipes with quantities and steps.
+- All 80 initial regional entries are marked `needs_local_review`; they are representative food traditions, not a ranking or statistically verified list of India's favourite home-cooked dishes. Research methodology and editorial review process are documented in [docs/food-atlas-curation.md](./docs/food-atlas-curation.md).
 - Supabase email/password sign-up, sign-in and sign-out UI.
 - Signed-in users load and save region/state/cuisine and food-type preferences in their Supabase profile.
 - Region/state/cuisine selector options load from the Supabase taxonomy.
@@ -61,9 +65,11 @@ Applied migrations:
 5. `20261228073338_fix_planner_grocery_special_expressions`
 6. `20261228074034_pantry_item_uniqueness`
 7. `20261228075820_planner_suggestion_provenance`
+8. `20261228081442_regional_home_food_atlas`
+9. `20261228081838_seed_regional_sweets`
 
 Verified public schema:
-- 16 tables with RLS enabled on all 16.
+- 18 tables with RLS enabled on all 18.
 - 6 food regions.
 - 36 states and union territories.
 - 17 cities.
@@ -87,7 +93,7 @@ No Edge Functions have been deployed yet. No live grocery provider endpoints, cr
 
 - Latest pre-change successful GitHub Actions run: https://github.com/wiprovk-tech/thalinest/actions/runs/52250632035
 - It passed TypeScript checks, the Vite production build, Android project creation and `assembleDebug`; the installable debug APK and SHA-256 checksum were uploaded as a workflow artifact.
-- The current UI/suggestion changes are undergoing a fresh CI and Android APK build.
+- The regional food atlas database seed was verified by SQL: 80 published dish references, 36 distinct state/UTs, 6 regions and 12 categories. Both new catalogue tables have RLS enabled and active/published SELECT policies only. The Supabase security/performance/health advisor returned no issues at this check.\n- A fresh CI run and Android APK build are running for commit `7eba33e856444daa7c26bd658c719538a3d35566`; results are not yet final.
 - A transaction-scoped Supabase smoke test ran as a temporary authenticated user and was rolled back afterwards. It saved two meal slots and generated 12 consolidated grocery items.
 - The same smoke test verified pantry subtraction (220 g of planned rice less 100 g in pantry = 120 g to buy) and that a purchased checkbox remains checked after grocery-list recalculation.
 - Both database functions were also checked to reject unauthenticated callers.
@@ -100,7 +106,7 @@ No Edge Functions have been deployed yet. No live grocery provider endpoints, cr
 - Add pantry expiry-date alerts, storage locations and bulk inventory tools.
 - Persist saved recipes to user accounts (implemented in the current feature branch using the existing `saved_recipes` table and user-scoped RLS).
 - Add household invitations, family preferences, home-cook roles and a cook-facing menu view.
-- Expand the recipe catalogue with verified regional content and licensed imagery.
+- Expand the regional atlas well beyond two references per state/UT, particularly underrepresented tribal, hill, coastal, island and Northeast food traditions. All current entries need local editorial review.\n- Convert selected regional references into complete, measured recipes with tested cooking steps, servings and verified ingredients before using them in meal planning or grocery calculations.\n- Add licensed dish photography only after confirming each image depicts the correct food.
 - Add unit coverage and browser-level end-to-end tests using a dedicated test environment.
 - Add grocery provider credentials and verify commercial usage permissions before displaying live prices/stock.
 - Obtain Blinkit / Zepto / BigBasket native cart-write permissions before enabling direct cart handoff.
@@ -115,4 +121,4 @@ Only the Supabase URL and publishable key belong in browser-exposed environment 
 
 ## Important verification boundary
 
-The signed-in planner and grocery-list flows are connected to the live Supabase database, and a transaction-scoped authenticated smoke test passed. The recipe quantities remain editorial starter estimates, the pantry management UI is not yet built, and the app has not been deployed as a public production service. Live grocery prices, stock, orders and external cart operations are not connected.
+The signed-in planner and grocery-list flows are connected to the live Supabase database, and a transaction-scoped authenticated smoke test passed. The 80 new regional entries are discovery-only references awaiting local review; their building-block ingredient lists are not measured recipe quantities. The six full starter recipes still require editorial validation. The app has not been deployed as a public production service. Live grocery prices, stock, orders and external cart operations are not connected.
