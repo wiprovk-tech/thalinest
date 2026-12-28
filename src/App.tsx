@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { demoRecipes, type Recipe } from "./data/recipes";
 import AccountDialog from "./components/AccountDialog";
-import { addDaysISO, buildLocalGroceryItems, formatDayLabel, getMondayISO, type MealSlot, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
+import { addDaysISO, buildLocalGroceryItems, formatDayLabel, getMondayISO, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "plan" | "shop" | "saved";
@@ -15,9 +15,11 @@ type Preference = { region: string; state: string; cuisine: string; foodType: st
 type RegionOption = { id: number; name: string; slug: string; sort_order: number };
 type StateOption = { id: number; name: string; slug: string; region_id: number; sort_order: number };
 type CuisineOption = { id: number; name: string; slug: string; state_id: number | null; city_id: number | null };
+type IngredientOption = { id: string | null; name: string; category: string; defaultUnit: string };
 const preferenceKey = "thalinest.preferences.v1";
 const savedKey = "thalinest.savedRecipes.v1";
 const shoppingKey = "thalinest.shopping.v1";
+const pantryKey = "thalinest.pantry.v1";
 const planStorageKey = (weekStart: string) => `thalinest.weekPlan.v1.${weekStart}`;
 const initialPreferences: Preference = { region: "", state: "", cuisine: "", foodType: "all" };
 
@@ -35,6 +37,41 @@ function readStorage<T>(key: string, fallback: T): T {
   catch { return fallback; }
 }
 
+async function fetchPantryStocks(userId: string): Promise<PantryStock[]> {
+  const client = supabase;
+  if (!client) return [];
+  const { data: rows, error } = await client!
+    .from("pantry_items")
+    .select("id,ingredient_id,custom_name,quantity,unit")
+    .eq("user_id", userId)
+    .order("custom_name");
+  if (error) throw error;
+  const ids = [...new Set((rows ?? []).flatMap((row) => row.ingredient_id ? [row.ingredient_id] : []))];
+  const { data: ingredients, error: ingredientError } = ids.length
+    ? await client!.from("ingredients").select("id,name,category").in("id", ids)
+    : { data: [], error: null };
+  if (ingredientError) throw ingredientError;
+  const byId = new Map((ingredients ?? []).map((item) => [item.id, item]));
+  return (rows ?? []).map((row) => {
+    const ingredient = row.ingredient_id ? byId.get(row.ingredient_id) : undefined;
+    return {
+      id: row.id,
+      ingredientId: row.ingredient_id,
+      name: row.custom_name ?? ingredient?.name ?? "Ingredient",
+      category: ingredient?.category ?? "other",
+      quantity: row.quantity,
+      unit: row.unit,
+    };
+  });
+}
+
+const fallbackIngredientOptions: IngredientOption[] = [...new Map(
+  demoRecipes.flatMap((recipe) => recipe.ingredientAmounts ?? []).map((item) => [
+    item.name.toLowerCase(),
+    { id: item.ingredientId ?? null, name: item.name, category: item.category, defaultUnit: item.unit },
+  ]),
+).values()].sort((a, b) => a.name.localeCompare(b.name));
+
 function App() {
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [preferences, setPreferences] = useState<Preference>(() => readStorage(preferenceKey, initialPreferences));
@@ -44,6 +81,14 @@ function App() {
   const [savedIds, setSavedIds] = useState<string[]>(() => readStorage(savedKey, []));
   const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>(() => readStorage(shoppingKey, []));
   const [shoppingListId, setShoppingListId] = useState<string | null>(null);
+  const [pantryItems, setPantryItems] = useState<PantryStock[]>(() => readStorage(pantryKey, []));
+  const [pantryIngredientOptions, setPantryIngredientOptions] = useState<IngredientOption[]>(fallbackIngredientOptions);
+  const [pantryIngredientChoice, setPantryIngredientChoice] = useState("");
+  const [pantryQuantity, setPantryQuantity] = useState("100");
+  const [pantryUnit, setPantryUnit] = useState("g");
+  const [pantryLoading, setPantryLoading] = useState(false);
+  const [pantrySaving, setPantrySaving] = useState(false);
+  const [pantryError, setPantryError] = useState("");
   const [groceryLoading, setGroceryLoading] = useState(false);
   const [groceryError, setGroceryError] = useState("");
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
@@ -83,6 +128,9 @@ function App() {
   useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
   useEffect(() => localStorage.setItem(savedKey, JSON.stringify(savedIds)), [savedIds]);
   useEffect(() => localStorage.setItem(shoppingKey, JSON.stringify(shoppingItems)), [shoppingItems]);
+  useEffect(() => {
+    if (!authUser) localStorage.setItem(pantryKey, JSON.stringify(pantryItems));
+  }, [pantryItems, authUser]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -100,6 +148,30 @@ function App() {
       subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPantry() {
+      if (!supabase || !authUser) {
+        setPantryLoading(false);
+        setPantryItems(readStorage(pantryKey, []));
+        return;
+      }
+      setPantryLoading(true);
+      setPantryError("");
+      try {
+        const rows = await fetchPantryStocks(authUser.id);
+        if (active) setPantryItems(rows);
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : "Unable to load pantry stock.";
+        if (active) setPantryError(message);
+      } finally {
+        if (active) setPantryLoading(false);
+      }
+    }
+    void loadPantry();
+    return () => { active = false; };
+  }, [authUser]);
 
   useEffect(() => {
     let active = true;
@@ -320,10 +392,18 @@ function App() {
 
       const ingredientIds = [...new Set((recipeIngredientRows ?? []).map((row) => row.ingredient_id))];
       const { data: ingredientRows, error: ingredientNamesError } = ingredientIds.length
-        ? await client!.from("ingredients").select("id,name,category").in("id", ingredientIds)
+        ? await client!.from("ingredients").select("id,name,category,default_unit").in("id", ingredientIds)
         : { data: [], error: null };
       if (!active) return;
       if (ingredientNamesError) console.warn("Unable to load ingredient names:", ingredientNamesError);
+      if (ingredientRows?.length) {
+        setPantryIngredientOptions(ingredientRows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          category: row.category,
+          defaultUnit: row.default_unit ?? "g",
+        })));
+      }
 
       const ingredientById = new Map((ingredientRows ?? []).map((row) => [row.id, row]));
       const ingredientsByRecipe = new Map<string, typeof recipeIngredientRows>();
@@ -535,7 +615,7 @@ function App() {
         await loadShoppingList(listId);
         notify("Grocery quantities calculated. Pantry stock has been deducted.");
       } else {
-        const items = buildLocalGroceryItems(planAssignments, recipes, shoppingItems);
+        const items = buildLocalGroceryItems(planAssignments, recipes, shoppingItems, pantryItems);
         setShoppingItems(items);
         setShoppingListId(null);
         localStorage.setItem(shoppingKey, JSON.stringify(items));
