@@ -3,7 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import {
   ArrowRight, Bookmark, CalendarDays, Check, ChefHat, ChevronDown, Clock3, Compass,
   Heart, Home, MapPin, Plus, Search, ShoppingBasket, ShoppingCart, SlidersHorizontal,
-  Sparkles, Utensils, UserRound, X
+  Pencil, Sparkles, Utensils, UserRound, X
 } from "lucide-react";
 import { demoRecipes, type Recipe } from "./data/recipes";
 import AccountDialog from "./components/AccountDialog";
@@ -121,6 +121,8 @@ function App() {
   const [planLoading, setPlanLoading] = useState(false);
   const [planSaving, setPlanSaving] = useState(false);
   const [planError, setPlanError] = useState("");
+  const [mealPicker, setMealPicker] = useState<{ mealDate: string; mealSlot: MealSlot } | null>(null);
+  const [mealPickerSearch, setMealPickerSearch] = useState("");
   const [recipes, setRecipes] = useState<Recipe[]>(demoRecipes);
   const [connectedContent, setConnectedContent] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -558,6 +560,20 @@ function App() {
     return { isoDate, ...formatDayLabel(isoDate) };
   }), [planWeekStart]);
   const weekRangeLabel = `${formatDayLabel(planWeekStart).date} – ${formatDayLabel(addDaysISO(planWeekStart, 6)).date}`;
+  const mealPickerRecipes = useMemo(() => {
+    if (!mealPicker) return [];
+    const candidates = recipes.filter((recipe) => recipe.mealTypes.includes(mealPicker.mealSlot));
+    const score = (recipe: Recipe) =>
+      (preferences.foodType === "all" || recipe.foodType === preferences.foodType ? 4 : 0)
+      + (!preferences.region || recipe.region === preferences.region ? 2 : 0)
+      + (!preferences.cuisine || recipe.cuisine === preferences.cuisine ? 1 : 0);
+    return [...candidates].sort((left, right) => score(right) - score(left) || left.name.localeCompare(right.name));
+  }, [mealPicker, recipes, preferences]);
+  const filteredMealPickerRecipes = mealPickerRecipes.filter((recipe) => {
+    const query = mealPickerSearch.trim().toLocaleLowerCase();
+    return !query || [recipe.name, recipe.description, recipe.region, recipe.state, recipe.cuisine, ...recipe.tags, ...recipe.ingredients]
+      .join(" ").toLocaleLowerCase().includes(query);
+  });
 
   useEffect(() => {
     if (activeTab !== "shop" || !authUser || !supabase || !mealPlanId) return;
@@ -1041,33 +1057,37 @@ function App() {
                   <div className="day-meals">
                     {(["breakfast", "lunch", "dinner"] as const).map((slot) => {
                       const assigned = planAssignments.find((item) => item.mealDate === day.isoDate && item.mealSlot === slot);
-                      const options = recipes.filter((recipe) => recipe.mealTypes.includes(slot));
-                      const dietaryOptions = options.filter((recipe) => preferences.foodType === "all" || recipe.foodType === preferences.foodType);
-                      const regionalOptions = dietaryOptions.filter((recipe) => !preferences.region || recipe.region === preferences.region);
-                      const cuisineOptionsForSlot = regionalOptions.filter((recipe) => !preferences.cuisine || recipe.cuisine === preferences.cuisine);
-                      const recommendedOptions = cuisineOptionsForSlot.length
-                        ? cuisineOptionsForSlot
-                        : regionalOptions.length
-                          ? regionalOptions
-                          : dietaryOptions;
-                      const recommendedIds = new Set(recommendedOptions.map((recipe) => recipe.id));
-                      const otherOptions = options.filter((recipe) => !recommendedIds.has(recipe.id));
+                      const assignedRecipe = recipes.find((recipe) => recipe.id === assigned?.recipeId);
+                      const slotEmoji = slot === "breakfast" ? "🥣" : slot === "lunch" ? "🍛" : "🍲";
                       return (
-                        <div className="day-meal" key={slot}>
-                          <span className="meal-slot">{slot}</span>
-                          <select className="meal-select" value={assigned?.recipeId ?? ""} onChange={(event) => updatePlanSlot(day.isoDate, slot, event.target.value)} aria-label={`${day.full} ${slot}`}>
-                            <option value="">Choose a dish…</option>
-                            {recommendedOptions.length > 0 && <optgroup label={preferences.region ? `${preferences.region} suggestions` : "Daily suggestions"}>
-                              {recommendedOptions.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
-                            </optgroup>}
-                            {otherOptions.length > 0 && <optgroup label="All other dishes">
-                              {otherOptions.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
-                            </optgroup>}
-                          </select>
-                          <small className={`meal-servings ${assigned?.selectionSource === "daily_suggestion" ? "meal-suggested" : ""}`}>
-                            {assigned ? (assigned.selectionSource === "daily_suggestion" ? "Daily pick" : `${assigned.servings} servings`) : ""}
-                          </small>
-                        </div>
+                        <article className="day-meal" key={slot}>
+                          <div className="meal-card-topline">
+                            <span className="meal-slot">{slot}</span>
+                            {assigned && <small className={assigned.selectionSource === "daily_suggestion" ? "meal-pick-badge suggested" : "meal-pick-badge"}>
+                              {assigned.selectionSource === "daily_suggestion" ? "Regional pick" : "Your choice"}
+                            </small>}
+                          </div>
+                          <button
+                            type="button"
+                            className="planned-meal-card"
+                            onClick={() => { setMealPicker({ mealDate: day.isoDate, mealSlot: slot }); setMealPickerSearch(""); }}
+                            aria-label={day.full + " " + slot + ": " + (assignedRecipe?.name ?? "Choose a dish") + ". Change dish."}
+                          >
+                            <span className="planned-meal-photo">
+                              <span className="planned-meal-fallback" aria-hidden="true">{slotEmoji}</span>
+                              {assignedRecipe?.imageUrl && <img src={assignedRecipe.imageUrl} alt={assignedRecipe.name} loading="lazy" onError={(event) => event.currentTarget.remove()} />}
+                              <span className="planned-meal-photo-time">
+                                <Clock3 size={12} /> {assignedRecipe ? (assignedRecipe.prepMinutes + assignedRecipe.cookMinutes) + " min" : "Explore dishes"}
+                              </span>
+                            </span>
+                            <span className="planned-meal-info">
+                              <strong>{assignedRecipe?.name ?? assigned?.recipeName ?? "Choose a dish"}</strong>
+                              <small>{assignedRecipe ? assignedRecipe.state + " · " + assignedRecipe.region : "Add a meal to this slot"}</small>
+                            </span>
+                            <span className="planned-meal-change"><Pencil size={13} /> {assignedRecipe ? "Change dish" : "Choose dish"}</span>
+                          </button>
+                          <small className="meal-servings">{assigned ? assigned.servings + " servings" : "Not planned yet"}</small>
+                        </article>
                       );
                     })}
                   </div>
@@ -1207,6 +1227,58 @@ function App() {
             <h3>Ingredients</h3><ul className="ingredient-list">{selectedRecipe.ingredients.map((ingredient) => <li key={ingredient}>{ingredient}</li>)}</ul>
             <h3>Cooking steps</h3><ol className="steps-list">{selectedRecipe.steps.map((step) => <li key={step}>{step}</li>)}</ol>
             <button className="button button-primary full-button" onClick={() => addToPlan(selectedRecipe)}>Add to today's plan <Plus size={16}/></button>
+          </div>
+        </section>
+      </div>}
+
+      {mealPicker && <div className="sheet-backdrop meal-picker-backdrop" role="presentation" onClick={() => setMealPicker(null)}>
+        <section className="meal-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="meal-picker-title" onClick={(event) => event.stopPropagation()}>
+          <div className="meal-picker-heading">
+            <div>
+              <span className="eyebrow muted-eyebrow">PERSONALISE YOUR WEEK</span>
+              <h2 id="meal-picker-title">Choose a {mealPicker.mealSlot} dish</h2>
+              <p>{weekDays.find((day) => day.isoDate === mealPicker.mealDate)?.full ?? mealPicker.mealDate} · Pick any dish from your recipe collection.</p>
+            </div>
+            <button className="icon-button" onClick={() => setMealPicker(null)} aria-label="Close dish picker"><X size={20} /></button>
+          </div>
+          <label className="meal-picker-search">
+            <Search size={18} />
+            <input value={mealPickerSearch} onChange={(event) => setMealPickerSearch(event.target.value)} placeholder="Search dishes, regions or ingredients" aria-label="Search dishes" autoFocus />
+            {mealPickerSearch && <button type="button" onClick={() => setMealPickerSearch("")} aria-label="Clear search"><X size={16} /></button>}
+          </label>
+          <div className="meal-picker-grid">
+            {filteredMealPickerRecipes.map((recipe) => {
+              const selected = planAssignments.some((item) => item.mealDate === mealPicker.mealDate && item.mealSlot === mealPicker.mealSlot && item.recipeId === recipe.id);
+              const recipeEmoji = mealPicker.mealSlot === "breakfast" ? "🥣" : mealPicker.mealSlot === "lunch" ? "🍛" : "🍲";
+              return (
+                <button
+                  type="button"
+                  key={recipe.id}
+                  className={selected ? "meal-choice-card is-selected" : "meal-choice-card"}
+                  aria-pressed={selected}
+                  onClick={() => { updatePlanSlot(mealPicker.mealDate, mealPicker.mealSlot, recipe.id); setMealPicker(null); setMealPickerSearch(""); }}
+                >
+                  <span className="meal-choice-photo">
+                    <span className="meal-choice-fallback" aria-hidden="true">{recipeEmoji}</span>
+                    {recipe.imageUrl && <img src={recipe.imageUrl} alt={recipe.name} loading="lazy" onError={(event) => event.currentTarget.remove()} />}
+                    <span className="meal-choice-time"><Clock3 size={12} /> {recipe.prepMinutes + recipe.cookMinutes} min</span>
+                  </span>
+                  <span className="meal-choice-copy">
+                    <strong>{recipe.name}</strong>
+                    <small>{recipe.state} · {recipe.region}</small>
+                    <small>{recipe.foodType === "vegetarian" ? "Vegetarian" : recipe.foodType === "egg" ? "Contains egg" : "Non-vegetarian"}</small>
+                  </span>
+                  {selected && <span className="meal-choice-selected"><Check size={13} /> Selected</span>}
+                </button>
+              );
+            })}
+            {!filteredMealPickerRecipes.length && <div className="empty-state meal-picker-empty"><Search size={24} /><strong>No matching dishes</strong><span>Try another name, ingredient or region.</span></div>}
+          </div>
+          <div className="meal-picker-footer">
+            {planAssignments.some((item) => item.mealDate === mealPicker.mealDate && item.mealSlot === mealPicker.mealSlot) && (
+              <button className="button button-light" onClick={() => { updatePlanSlot(mealPicker.mealDate, mealPicker.mealSlot, ""); setMealPicker(null); }}>Clear this meal</button>
+            )}
+            <button className="button button-primary" onClick={() => setMealPicker(null)}>Done</button>
           </div>
         </section>
       </div>}
