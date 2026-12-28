@@ -55,6 +55,7 @@ Applied migrations:
 3. `20261228072811_seed_thalinest_planner_catalog`
 4. `20261228073008_planner_grocery_functions`
 5. `20261228073338_fix_planner_grocery_special_expressions`
+6. `20261228074034_pantry_item_uniqueness`
 
 Verified public schema:
 - 16 tables with RLS enabled on all 16.
@@ -88,7 +89,7 @@ No Edge Functions have been deployed yet.
 ## Remaining work
 
 - Review and correct the six starter recipes' quantities, authenticity, steps and source attribution with an editor / recipe reviewer before production reliance.
-- Add pantry expiry dates, storage locations and bulk inventory tools.
+- Add pantry expiry-date alerts, storage locations and bulk inventory tools.
 - Persist saved recipes to user accounts (they currently remain device-local).
 - Add household invitations, family preferences, home-cook roles and a cook-facing menu view.
 - Expand the recipe catalogue with verified regional content and licensed imagery.
