@@ -197,7 +197,7 @@ export default function FoodAtlas({ initialRegion = "" }: Props) {
                 <strong>{dish.name}</strong>
                 {dish.localName && <span className="food-atlas-local">{dish.localName}</span>}
                 <span className="food-atlas-card-description">{dish.description}</span>
-                <span className="food-atlas-card-footer">{dish.mealTypes.map((item) => mealLabels[item] ?? item).join(" · ")}</span>
+                <span className="food-atlas-card-footer">{dish.mealTypes.map((item) => mealLabels[item] ?? item).join(" · ")}{dish.editorialStatus !== "locally_reviewed" && <small className="food-atlas-review-note">Dish reference · local review pending</small>}</span>
               </span>
             </button>
           ))}
