@@ -98,7 +98,7 @@ Security advisor: no findings at the latest check.
 
 Performance advisor: reports unused-index informational notices on this new database because it has not had meaningful production traffic; there are no unindexed foreign-key warnings.
 
-No Supabase Edge Functions or hosted Node.js API have been deployed yet. No live grocery provider endpoints, credentials, product stock/price feeds or authorised cart-write operations are connected. The app currently uses Supabase directly for its existing database and Auth features; migration deployment is still manual and requires the protected GitHub environment and secrets described in the operations guide.
+No Supabase Edge Functions have been deployed yet. No live grocery provider endpoints, credentials, product stock/price feeds or authorised cart-write operations are connected. The app uses Supabase directly for its database and Auth features; migration deployment is still manual and requires the protected GitHub environment and secrets described in the operations guide.
 
 ## Authentication and operational readiness
 
