@@ -375,7 +375,7 @@ function App() {
     const client = supabase; if (!client) return;
     let active = true;
     async function loadRecipes() {
-      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,source_name,source_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").order("name").limit(200).eq("is_published", true).limit(100);
+      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,source_name,source_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).order("name").limit(200);
       if (!active || error || !recipeRows?.length) { if (error) console.warn("Unable to load published recipes:", error); return; }
       const recipeIds = recipeRows.map((row) => row.id);
       const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
