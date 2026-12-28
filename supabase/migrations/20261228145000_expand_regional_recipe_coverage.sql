@@ -479,6 +479,32 @@ with recipe_data as (
       ]
     },
     {
+      "slug":"lakshadweep-kilanji",
+      "name":"Lakshadweep Kilanji",
+      "description":"A delicate, thin rice-and-egg crepe from Lakshadweep, traditionally paired with coconut milk sweetened with local coconut jaggery. It is associated with celebratory and family meals; shape and accompaniments vary.",
+      "state":"lakshadweep","cuisine":"lakshadweep","foodType":"egg","mealTypes":["breakfast","snack"],
+      "servings":4,"prep":20,"cook":20,"difficulty":"medium",
+      "sourceName":"Central Plantation Crops Research Institute / Coconut Development Board, Coconut Enterprises in Lakshadweep — Kilanji and coconut-jaggery pairing; ThaliNest home-style method adaptation; local review pending",
+      "sourceUrl":"https://cpcri.gov.in/filemgr/webfs/publication/Coconut_Enterprises_in_Lakshadweep.pdf#page=136",
+      "ingredients":[
+        {"name":"Raw rice","category":"grains","quantity":180,"unit":"g"},
+        {"name":"Egg","category":"eggs","quantity":100,"unit":"g"},
+        {"name":"Coconut milk","category":"dairy-alternatives","quantity":350,"unit":"ml"},
+        {"name":"Coconut jaggery","category":"sweeteners","quantity":45,"unit":"g"},
+        {"name":"Cardamom powder","category":"spices","quantity":1,"unit":"g"},
+        {"name":"Salt","category":"other","quantity":2,"unit":"g"},
+        {"name":"Coconut oil","category":"oils","quantity":10,"unit":"ml"}
+      ],
+      "steps":[
+        "Rinse raw rice and soak for 4–6 hours. Drain well.",
+        "Grind the rice with a little water into a very smooth, pourable batter. Beat the eggs and mix them into the batter with a pinch of salt.",
+        "Warm coconut milk with coconut jaggery and cardamom until the jaggery dissolves. Keep warm; do not reduce it too far.",
+        "Lightly grease a small non-stick or well-seasoned pan. Pour a thin layer of batter and swirl to coat.",
+        "Cook gently until set and the edges release. Fold or roll carefully and repeat with the remaining batter.",
+        "Serve the thin crepes with the warm coconut-jaggery milk."
+      ]
+    },
+    {
       "slug":"dnh-suran-bhaji",
       "name":"Dadra & Nagar Haveli Suran Bhaji",
       "description":"A spicy yam preparation referenced in the food traditions of Dadra and Nagar Haveli. This version is a dry home-style sabzi; local spice mixes and accompaniments vary.",
@@ -554,7 +580,7 @@ inserted_ingredients as (
 ingredient_links as (
   insert into public.recipe_ingredients(recipe_id,ingredient_id,quantity,unit,quantity_note,sort_order)
   select src.recipe_id,ing.id,src.quantity,src.unit,src.note,src.sort_order
-  from ingredient_source src join public.ingredients ing on ing.name=src.ingredient_name
+  from ingredient_source src join inserted_ingredients ing on ing.name=src.ingredient_name
   on conflict (recipe_id,ingredient_id,sort_order) do update
     set quantity=excluded.quantity,unit=excluded.unit,quantity_note=excluded.quantity_note
   returning recipe_id
