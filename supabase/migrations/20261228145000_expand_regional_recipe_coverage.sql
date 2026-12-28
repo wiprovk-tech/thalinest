@@ -124,7 +124,7 @@ with recipe_data as (
       "name":"Old Delhi Nalli Nihari",
       "description":"A long-simmered mutton-shank stew associated with Old Delhi, traditionally eaten with naan or khamiri roti. This shortened home-style guide is not a substitute for specialist overnight nihari methods.",
       "state":"delhi","cuisine":"delhi","foodType":"non_vegetarian","mealTypes":["breakfast","lunch"],
-      "servings":4,"prep":25,"cook":210,"difficulty":"advanced",
+      "servings":4,"prep":25,"cook":210,"difficulty":"hard",
       "sourceName":"Incredible India, Delhi food and cuisine — Old Delhi nihari context; ThaliNest home-style method adaptation; local review pending",
       "sourceUrl":"https://www.prod.incredibleindia.gov.in/content/incredible-india-v2/en/destinations/delhi/food-and-cuisine.html",
       "ingredients":[
