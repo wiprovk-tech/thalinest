@@ -52,9 +52,11 @@ Last inspected: 2026-12-28
 - Grocery UI no longer shows invented provider prices or availability; live grocery integrations are not connected.
 - Starter catalogue: 6 recipes, 29 ingredients, 37 recipe/ingredient quantities, and 24 cooking steps. Starter measurements are explicitly estimates pending editorial validation.
 - Supabase client uses the publishable key only; generated database types are regenerated after schema changes.
-- Android uses Capacitor 8 SystemBars CSS inset handling and app safe-area spacing to keep the OS status bar outside the app layout.
+- Android uses Capacitor 8 SystemBars CSS inset handling and app safe-area spacing to keep the OS status bar outside the app layout. The fixed top app bar reserves its own safe-area-aware layout height so scrolling content no longer collides with it.
 - Backend and third-party integration rules are documented in [docs/backend-integration-contract.md](./docs/backend-integration-contract.md).
 - Architecture, development guide, changelog and implementation status documentation.
+- Node.js API scaffold in `server/` with `/health` and `/api/v1/me`, Supabase access-token validation, origin allowlisting and structured JSON request logs. It is source-controlled but not yet hosted or deployed.
+- Database change control: migration ledger checks on PRs, timestamp/uniqueness validation, and a manual production migration workflow restricted to `main` and a protected GitHub environment. See [docs/operations-and-change-control.md](./docs/operations-and-change-control.md).
 - GitHub Actions CI: dependency install, TypeScript type-check and Vite production build.
 - Auth provider configuration is not complete until Google client credentials, the production redirect allowlist and an SMS provider are configured in the Supabase dashboard. Native Android OAuth deep-link callback setup also remains a separate release task.
 
@@ -97,7 +99,16 @@ Security advisor: no findings at the latest check.
 
 Performance advisor: reports unused-index informational notices on this new database because it has not had meaningful production traffic; there are no unindexed foreign-key warnings.
 
-No Edge Functions have been deployed yet. No live grocery provider endpoints, credentials, product stock/price feeds or authorised cart-write operations are connected.
+No Supabase Edge Functions or hosted Node.js API have been deployed yet. No live grocery provider endpoints, credentials, product stock/price feeds or authorised cart-write operations are connected. The app currently uses Supabase directly for its existing database and Auth features; migration deployment is still manual and requires the protected GitHub environment and secrets described in the operations guide.
+
+## Authentication and operational readiness
+
+- Live Supabase project is healthy with 18 public tables; all 18 have RLS enabled. The project has 12 applied migrations.
+- Auth log check on 2026-12-28 found a Google authorization HTTP 400: `provider is not enabled`. Google sign-in must remain disabled until the provider is configured in Supabase Auth.
+- An email signup request returned `email_address_invalid`; this needs investigation in the Auth email configuration and test address.
+- The auth UI now has provider flags defaulting to disabled, 20-second request timeouts for in-app operations, visible errors and OAuth callback error handling.
+- No successful auth user/profile or saved plan/grocery records were present at the time of the database counts check.
+- A separate staging Supabase project has not been provisioned. Production migration deployment is manual from `main` and uses a protected GitHub environment once its reviewers and secrets are configured.
 
 ## Verification
 
