@@ -210,7 +210,7 @@ with recipe_data as (
       "name":"Awadhi Mutton Dum Biryani",
       "description":"A Lucknow-style layered rice preparation with marinated mutton and aromatic spices, sealed and finished on low heat. Spice and layering traditions differ between households.",
       "state":"uttar-pradesh","cuisine":"awadhi","foodType":"non_vegetarian","mealTypes":["lunch","dinner"],
-      "servings":4,"prep":35,"cook":75,"difficulty":"advanced",
+      "servings":4,"prep":35,"cook":75,"difficulty":"hard",
       "sourceName":"Incredible India, Uttar Pradesh culinary journey and NITI Aayog, Divya Bharat — Awadhi dum biryani context; ThaliNest home-style method adaptation; local review pending",
       "sourceUrl":"https://www.incredibleindia.gov.in/en/destinations/uttar-pradesh",
       "ingredients":[
