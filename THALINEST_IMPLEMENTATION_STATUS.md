@@ -73,8 +73,6 @@ Applied migrations:
 10. `20261228082344_regional_dish_images`
 11. `20261228083224_expand_indian_home_food_catalogue`
 12. `20261228083338_regional_food_photos_drinks_and_sides`
-8. `20261228081442_regional_home_food_atlas`
-9. `20261228081838_seed_regional_sweets`
 
 Verified public schema:
 - 18 tables with RLS enabled on all 18.
@@ -104,7 +102,7 @@ No Edge Functions have been deployed yet. No live grocery provider endpoints, cr
 
 - Latest pre-change successful GitHub Actions run: https://github.com/wiprovk-tech/thalinest/actions/runs/52250632035
 - It passed TypeScript checks, the Vite production build, Android project creation and `assembleDebug`; the installable debug APK and SHA-256 checksum were uploaded as a workflow artifact.
-- The regional food atlas database seed was verified by SQL: 80 published dish references, 36 distinct state/UTs, 6 regions and 12 categories. Both new catalogue tables have RLS enabled and active/published SELECT policies only. The Supabase security/performance/health advisor returned no issues at this check.\n- A fresh CI run and Android APK build are running for commit `7eba33e856444daa7c26bd658c719538a3d35566`; results are not yet final.
+- The regional food atlas database was verified by SQL: 170 published dish references, 36 state/UT records, 6 broad regions and 15 active categories. Both catalogue tables have RLS enabled and active/published SELECT policies only; an anonymous-role query returned 170 dishes and 15 categories.
 - A transaction-scoped Supabase smoke test ran as a temporary authenticated user and was rolled back afterwards. It saved two meal slots and generated 12 consolidated grocery items.
 - The same smoke test verified pantry subtraction (220 g of planned rice less 100 g in pantry = 120 g to buy) and that a purchased checkbox remains checked after grocery-list recalculation.
 - Both database functions were also checked to reject unauthenticated callers.
@@ -117,7 +115,9 @@ No Edge Functions have been deployed yet. No live grocery provider endpoints, cr
 - Add pantry expiry-date alerts, storage locations and bulk inventory tools.
 - Persist saved recipes to user accounts (implemented in the current feature branch using the existing `saved_recipes` table and user-scoped RLS).
 - Add household invitations, family preferences, home-cook roles and a cook-facing menu view.
-- Expand the regional atlas well beyond two references per state/UT, particularly underrepresented tribal, hill, coastal, island and Northeast food traditions. All current entries need local editorial review.\n- Convert selected regional references into complete, measured recipes with tested cooking steps, servings and verified ingredients before using them in meal planning or grocery calculations.\n- Add licensed dish photography only after confirming each image depicts the correct food.
+- All 170 regional references need local editorial review; prioritise underrepresented tribal, hill, coastal, island and Northeast food traditions.
+- Convert selected regional references into complete, measured recipes with tested cooking steps, servings and verified ingredients before using them in meal planning or grocery calculations.
+- Increase dish-specific photo coverage beyond the current 7 images, retaining image credits, licence details and source pages.
 - Add unit coverage and browser-level end-to-end tests using a dedicated test environment.
 - Add grocery provider credentials and verify commercial usage permissions before displaying live prices/stock.
 - Obtain Blinkit / Zepto / BigBasket native cart-write permissions before enabling direct cart handoff.
@@ -132,4 +132,4 @@ Only the Supabase URL and publishable key belong in browser-exposed environment 
 
 ## Important verification boundary
 
-The signed-in planner and grocery-list flows are connected to the live Supabase database, and a transaction-scoped authenticated smoke test passed. The 170 regional entries are discovery-only references awaiting local review; their building-block ingredient lists are not measured recipe quantities. Seven have credited, licence-recorded photos, with placeholders for the rest. The six full starter recipes still require editorial validation. The app has not been deployed as a public production service. Live grocery prices, stock, orders and external cart operations are not connected.
+The signed-in planner and grocery-list flows are connected to the live Supabase database, and a transaction-scoped authenticated smoke test passed. The 170 regional entries are discovery-only references awaiting local review; their building-block ingredient lists are not measured recipe quantities. Seven have credited, licence-recorded photos, with designed placeholders for the rest. The six full starter recipes still require editorial validation. The app has not been deployed as a public production service. Live grocery prices, stock, orders and external cart operations are not connected.
