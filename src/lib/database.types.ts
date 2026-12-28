@@ -725,7 +725,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      build_grocery_list_from_plan: {
+        Args: { p_plan_id: string }
+        Returns: string
+      }
+      save_weekly_meal_plan: {
+        Args: {
+          p_assignments: Json
+          p_end_date: string
+          p_servings: number
+          p_start_date: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
