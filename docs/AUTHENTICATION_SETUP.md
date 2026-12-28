@@ -51,11 +51,12 @@ ThaliNest uses Supabase's native Twilio Verify phone provider. Twilio generates 
 2. Open **Verify → Services** and create a verification service named **ThaliNest** (or another clear name).
 3. Set the verification code length to **6 digits** to match ThaliNest's OTP input, then save the service.
 4. Copy the service SID. It begins with `VA` and is 34 characters long.
-5. Open the [Supabase Authentication Providers page](https://supabase.com/dashboard/project/xswntgjcbcnyrrhxlatg/auth/providers).
-6. Expand **Phone**, enable phone sign-in, and choose **Twilio Verify** as the Phone Provider.
-7. Paste the Twilio Verification Service SID into **Twilio Verify Service ID** and save the provider settings. Do not put Twilio credentials in Vite variables, Git, or browser code.
-8. In Twilio Verify, check that SMS is enabled and India is allowed for the service/account. Confirm your account has an active billing method and sufficient balance/usage allowance.
-9. Set conservative OTP request limits and configure CAPTCHA in Supabase before public launch.
+5. If you previously created a custom Send SMS Hook pointing to the old ThaliNest 2Factor function, remove or disable that hook under **Authentication → Hooks**. Twilio Verify is the native provider and must not be routed through that old hook.
+6. Open the [Supabase Authentication Providers page](https://supabase.com/dashboard/project/xswntgjcbcnyrrhxlatg/auth/providers).
+7. Expand **Phone**, enable phone sign-in, and choose **Twilio Verify** as the Phone Provider.
+8. Paste the Twilio Verification Service SID into **Twilio Verify Service ID** and save the provider settings. Do not put Twilio credentials in Vite variables, Git, or browser code.
+9. In Twilio Verify, check that SMS is enabled and India is allowed for the service/account. Confirm your account has an active billing method and sufficient balance/usage allowance.
+10. Set conservative OTP request limits and configure CAPTCHA in Supabase before public launch.
 
 With Twilio Verify, Twilio creates the verification code. The code expiry and message content are configured in Twilio Verify rather than in the Supabase SMS template. Twilio Verify also has its own rate limits. See the official Supabase and Twilio guides below.
 
