@@ -106,7 +106,7 @@ A second, migration-only batch adds **18 additional structured home-style guides
 | Manipur | Manipuri Vegetable Eromba | Kamjong District Administration lists Eromba; regional food documentation records vegetable-and-chilli versions, including variations with or without fermented fish. |
 | Meghalaya | Khasi Jadoh | NITI Aayog describes red rice cooked with pork and spices. |
 | Mizoram | Mizo Vegetable Bai | NITI Aayog describes Bai as a vegetable stew with fermented soybeans or pork; this record is the vegetarian variant. |
-| Nagaland | Naga Vawksa Rep (Smoked Pork) | NITI Aayog identifies smoked pork as a local delicacy. |
+| Nagaland | Nagaland Axone Pork | NITI Aayog describes Axone Pork as pork cooked with fermented soybeans, a distinct Naga preparation. |
 | Tripura | Tripuri Wahan Mosdeng | NITI Aayog describes a pork dish with green chillies, onion and roasted spices. |
 | Lakshadweep | Lakshadweep Maas Riha | NITI Aayog describes a creamy tuna curry with coconut and island spices. |
 | Lakshadweep | Lakshadweep Kilanji | The Coconut Development Board / CPCRI documents the rice-and-egg crepe served with coconut milk sweetened with local coconut jaggery. |
