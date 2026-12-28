@@ -299,7 +299,7 @@ function App() {
     if (!client) return;
     let active = true;
     async function loadRecipes() {
-      const { data: recipeRows, error } = await client
+      const { data: recipeRows, error } = await client!
         .from("recipes")
         .select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)")
         .eq("is_published", true)
@@ -320,7 +320,7 @@ function App() {
 
       const ingredientIds = [...new Set((recipeIngredientRows ?? []).map((row) => row.ingredient_id))];
       const { data: ingredientRows, error: ingredientNamesError } = ingredientIds.length
-        ? await client.from("ingredients").select("id,name,category").in("id", ingredientIds)
+        ? await client!.from("ingredients").select("id,name,category").in("id", ingredientIds)
         : { data: [], error: null };
       if (!active) return;
       if (ingredientNamesError) console.warn("Unable to load ingredient names:", ingredientNamesError);
