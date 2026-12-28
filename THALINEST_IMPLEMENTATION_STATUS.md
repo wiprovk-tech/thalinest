@@ -51,14 +51,13 @@ Last inspected: 2026-12-28
 - Grocery basket includes a pantry stock editor to add, increase and remove ingredient quantities; signed-in stock is stored in Supabase and preview stock stays on the device.
 - Grocery UI no longer shows invented provider prices or availability; live grocery integrations are not connected.
 - Starter catalogue: 6 recipes, 29 ingredients, 37 recipe/ingredient quantities, and 24 cooking steps. Starter measurements are explicitly estimates pending editorial validation.
-- Supabase client uses the publishable key only; generated database types are regenerated after schema changes.
+- Supabase client uses the publishable key only; user-scoped application data and Auth connect directly to Supabase with RLS. No separate Node.js/Express server is used. Generate database types after schema changes.
 - Android uses Capacitor 8 SystemBars CSS inset handling and app safe-area spacing to keep the OS status bar outside the app layout. The fixed top app bar reserves its own safe-area-aware layout height so scrolling content no longer collides with it.
 - Backend and third-party integration rules are documented in [docs/backend-integration-contract.md](./docs/backend-integration-contract.md).
 - Architecture, development guide, changelog and implementation status documentation.
-- Node.js API scaffold in `server/` with `/health` and `/api/v1/me`, Supabase access-token validation, origin allowlisting and structured JSON request logs. It is source-controlled but not yet hosted or deployed.
 - Database change control: migration ledger checks on PRs, timestamp/uniqueness validation, and a manual production migration workflow restricted to `main` and a protected GitHub environment. See [docs/operations-and-change-control.md](./docs/operations-and-change-control.md).
 - GitHub Actions CI: dependency install, TypeScript type-check and Vite production build.
-- Auth provider configuration is not complete until Google client credentials, the production redirect allowlist and an SMS provider are configured in the Supabase dashboard. Native Android OAuth deep-link callback setup also remains a separate release task.
+- Auth provider configuration is not complete until Google client credentials, the production redirect allowlist and an SMS provider are configured in the Supabase dashboard. Native Android OAuth deep-link callback setup also remains a separate release task. External providers requiring private credentials should be called from Supabase Edge Functions, not the mobile app.
 
 ## Supabase database status — verified
 
