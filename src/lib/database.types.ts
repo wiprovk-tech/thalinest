@@ -641,6 +641,12 @@ export type Database = {
           food_type: string
           home_context: string
           id: string
+          image_alt: string | null
+          image_credit: string | null
+          image_license: string | null
+          image_source_url: string | null
+          image_status: string
+          image_url: string | null
           is_published: boolean
           local_name: string | null
           meal_types: string[]
@@ -663,6 +669,12 @@ export type Database = {
           food_type: string
           home_context: string
           id?: string
+          image_alt?: string | null
+          image_credit?: string | null
+          image_license?: string | null
+          image_source_url?: string | null
+          image_status?: string
+          image_url?: string | null
           is_published?: boolean
           local_name?: string | null
           meal_types?: string[]
@@ -684,6 +696,12 @@ export type Database = {
           food_type?: string
           home_context?: string
           id?: string
+          image_alt?: string | null
+          image_credit?: string | null
+          image_license?: string | null
+          image_source_url?: string | null
+          image_status?: string
+          image_url?: string | null
           is_published?: boolean
           local_name?: string | null
           meal_types?: string[]
