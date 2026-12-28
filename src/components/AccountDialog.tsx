@@ -276,13 +276,12 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
               <div className="form-message form-info">Account access is unavailable until the Supabase URL and publishable key are configured.</div>
             )}
 
-            {mode === "signin" && (
+            {mode === "signin" && googleOAuthEnabled && !googleUnavailable && (
               <div className="auth-provider-stack">
-                <button type="button" className="auth-google-button" onClick={() => void handleGoogleSignIn()} disabled={busy || !isSupabaseConfigured || googleUnavailable}>
+                <button type="button" className="auth-google-button" onClick={() => void handleGoogleSignIn()} disabled={busy || !isSupabaseConfigured}>
                   <span className="google-mark" aria-hidden="true">G</span>
                   Continue with Google
                 </button>
-                {googleUnavailable && <p className="auth-phone-help">Google sign-in is unavailable in this Supabase project. Email sign-in is available below.</p>}
                 <div className="auth-divider"><span>OR SIGN IN WITH</span></div>
               </div>
             )}
@@ -292,6 +291,9 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
                 <button type="button" role="tab" aria-selected={method === "email"} className={method === "email" ? "is-active" : ""} onClick={() => { setMethod("email"); resetFeedback(); }}>Email &amp; password</button>
                 <button type="button" role="tab" aria-selected={method === "phone"} className={method === "phone" ? "is-active" : ""} onClick={() => { setMethod("phone"); resetFeedback(); }} disabled={phoneUnavailable}>Phone OTP</button>
               </div>
+            )}
+            {mode === "signin" && phoneUnavailable && (
+              <p className="auth-provider-unavailable" role="status">Phone sign-in is currently unavailable. Enable Phone in Supabase Authentication and configure an SMS provider before turning on VITE_PHONE_OTP_ENABLED.</p>
             )}
 
             {mode === "signin" && method === "phone" ? (
