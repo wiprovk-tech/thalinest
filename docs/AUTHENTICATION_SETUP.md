@@ -45,16 +45,17 @@ Do not put the Google Client Secret in Vercel frontend environment variables.
 
 ## 3. Configure phone OTP with Twilio Verify
 
-ThaliNest uses Supabase's native Twilio Verify phone provider. Twilio generates and verifies the OTP; Supabase Auth manages the user identity and application session. No custom SMS Edge Function or 2Factor credentials are required.
+ThaliNest uses Supabase's native Twilio Verify phone provider. Twilio generates and verifies the OTP; Supabase Auth manages the user identity and application session. No custom SMS Edge Function is required.
 
 1. Sign in to the [Twilio Console](https://console.twilio.com/).
 2. Open **Verify → Services** and create a verification service named **ThaliNest** (or another clear name).
-3. Copy the service SID. It begins with `VA` and is 34 characters long.
-4. Open the [Supabase Authentication Providers page](https://supabase.com/dashboard/project/xswntgjcbcnyrrhxlatg/auth/providers).
-5. Expand **Phone**, enable phone sign-in, and choose **Twilio Verify** as the Phone Provider.
-6. Paste the Twilio Verification Service SID into **Twilio Verify Service ID** and save the provider settings. Do not put Twilio credentials in Vite variables, Git, or browser code.
-7. In Twilio Verify, check that SMS is enabled and India is allowed for the service/account. Confirm your account has an active billing method and sufficient balance/usage allowance.
-8. Set conservative OTP request limits and configure CAPTCHA in Supabase before public launch.
+3. Set the verification code length to **6 digits** to match ThaliNest's OTP input, then save the service.
+4. Copy the service SID. It begins with `VA` and is 34 characters long.
+5. Open the [Supabase Authentication Providers page](https://supabase.com/dashboard/project/xswntgjcbcnyrrhxlatg/auth/providers).
+6. Expand **Phone**, enable phone sign-in, and choose **Twilio Verify** as the Phone Provider.
+7. Paste the Twilio Verification Service SID into **Twilio Verify Service ID** and save the provider settings. Do not put Twilio credentials in Vite variables, Git, or browser code.
+8. In Twilio Verify, check that SMS is enabled and India is allowed for the service/account. Confirm your account has an active billing method and sufficient balance/usage allowance.
+9. Set conservative OTP request limits and configure CAPTCHA in Supabase before public launch.
 
 With Twilio Verify, Twilio creates the verification code. The code expiry and message content are configured in Twilio Verify rather than in the Supabase SMS template. Twilio Verify also has its own rate limits. See the official Supabase and Twilio guides below.
 
@@ -67,16 +68,7 @@ Open:
 https://xswntgjcbcnyrrhxlatg.supabase.co/auth/v1/settings
 ```
 
-The public settings should report `external.google: true` for Google and `external.phone: true` plus a non-empty `sms_provider` for phone sign-in. ThaliNest checks these settings at runtime, so the Phone OTP option appears only when Phone auth and a native SMS provider are enabled.
-
-## 4. Verify provider status
-
-Open:
-```text
-https://xswntgjcbcnyrrhxlatg.supabase.co/auth/v1/settings
-```
-
-The public settings should report `external.google: true` for Google and `external.phone: true` for phone sign-in. These public settings confirm the provider is enabled but do not prove that Twilio can deliver a message to an Indian handset. The real SMS smoke test below is required to confirm delivery.
+The public settings should report `external.google: true` for Google and `external.phone: true` plus a non-empty `sms_provider` for phone sign-in. ThaliNest checks these settings at runtime, so the Phone OTP option appears only when Phone auth and a native SMS provider are enabled. These settings do not prove delivery to an Indian handset; the real SMS test below is required.
 
 ## 5. Smoke-test
 
