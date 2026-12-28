@@ -11,3 +11,8 @@
 - Added optional Supabase public-client configuration.
 - Added initial database migration for regional taxonomy, recipes, planning, pantry and grocery lists with RLS.
 - Grocery data remains demo-only; provider APIs and native cart writes are not connected.
+
+## 2026-12-28 — CI verification
+- Added GitHub Actions validation for dependency installation, TypeScript checks, and Vite production build.
+- Corrected the initial workflow configuration to work before a lockfile is committed.
+- Verified the foundation branch with a successful GitHub Actions run.
