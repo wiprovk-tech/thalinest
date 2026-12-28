@@ -79,7 +79,7 @@ No Edge Functions have been deployed yet.
 
 ## Verification
 
-- Latest successful GitHub Actions run: https://github.com/wiprovk-tech/thalinest/actions/runs/52249183621
+- Latest successful GitHub Actions run: https://github.com/wiprovk-tech/thalinest/actions/runs/52249911347
 - It passed dependency installation, `npm run typecheck`, and `npm run build`.
 - A transaction-scoped Supabase smoke test ran as a temporary authenticated user and was rolled back afterwards. It saved two meal slots and generated 12 consolidated grocery items.
 - The same smoke test verified pantry subtraction (220 g of planned rice less 100 g in pantry = 120 g to buy) and that a purchased checkbox remains checked after grocery-list recalculation.
