@@ -4,7 +4,7 @@ ThaliNest uses Supabase Auth directly from the React client. Provider availabili
 - Google is offered only when `external.google` is enabled.
 - Google single sign-on is offered only when `external.google` is enabled.
 
-The browser client uses only the Supabase URL and publishable key. Never put a Supabase service-role key, Google client secret, or SMS provider secret in Vite environment variables or the repository.
+The browser client uses only the Supabase URL and publishable key. Never put a Supabase service-role key, Google client secret, or SMTP credentials in Vite environment variables or the repository.
 
 ## 1. Configure the Supabase application URLs
 
