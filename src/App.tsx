@@ -59,7 +59,7 @@ async function fetchPantryStocks(userId: string): Promise<PantryStock[]> {
   if (error) throw error;
   const ids = [...new Set((rows ?? []).flatMap((row) => row.ingredient_id ? [row.ingredient_id] : []))];
   const { data: ingredients, error: ingredientError } = ids.length
-    ? await client.from("ingredients").select("id,name,category").in("id", ids)
+    ? await client!.from("ingredients").select("id,name,category").in("id", ids)
     : { data: [], error: null };
   if (ingredientError) throw ingredientError;
   const byId = new Map((ingredients ?? []).map((item) => [item.id, item]));
@@ -245,7 +245,7 @@ function App() {
         if (recipeLinksError) throw recipeLinksError;
         const recipeIds = [...new Set((recipeLinks ?? []).map((row) => row.recipe_id))];
         const { data: recipeNames, error: recipeNamesError } = recipeIds.length
-          ? await client.from("recipes").select("id,name").in("id", recipeIds)
+          ? await client!.from("recipes").select("id,name").in("id", recipeIds)
           : { data: [], error: null };
         if (recipeNamesError) throw recipeNamesError;
         const mealsById = new Map((mealRows ?? []).map((row) => [row.id, row]));
@@ -315,9 +315,9 @@ function App() {
     let active = true;
     async function loadTaxonomy() {
       const [regionsResult, statesResult, cuisinesResult] = await Promise.all([
-        client.from("food_regions").select("id,name,slug,sort_order").eq("is_active", true).order("sort_order"),
-        client.from("states").select("id,name,slug,region_id,sort_order").eq("is_active", true).order("sort_order"),
-        client.from("cuisines").select("id,name,slug,state_id,city_id").eq("is_active", true).order("name"),
+        client!.from("food_regions").select("id,name,slug,sort_order").eq("is_active", true).order("sort_order"),
+        client!.from("states").select("id,name,slug,region_id,sort_order").eq("is_active", true).order("sort_order"),
+        client!.from("cuisines").select("id,name,slug,state_id,city_id").eq("is_active", true).order("name"),
       ]);
       if (!active) return;
       if (regionsResult.error) console.warn("Unable to load food regions:", regionsResult.error);
@@ -339,8 +339,8 @@ function App() {
       if (!active || error || !recipeRows?.length) { if (error) console.warn("Unable to load published recipes:", error); return; }
       const recipeIds = recipeRows.map((row) => row.id);
       const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
-        client.from("recipe_ingredients").select("recipe_id,ingredient_id,quantity,unit,sort_order").in("recipe_id", recipeIds).order("sort_order"),
-        client.from("recipe_steps").select("recipe_id,step_number,instruction").in("recipe_id", recipeIds).order("step_number"),
+        client!.from("recipe_ingredients").select("recipe_id,ingredient_id,quantity,unit,sort_order").in("recipe_id", recipeIds).order("sort_order"),
+        client!.from("recipe_steps").select("recipe_id,step_number,instruction").in("recipe_id", recipeIds).order("step_number"),
       ]);
       if (!active) return;
       if (ingredientRowsError) console.warn("Unable to load recipe ingredients:", ingredientRowsError);
