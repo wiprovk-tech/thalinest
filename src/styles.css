@@ -1024,3 +1024,93 @@ h1,h2,h3,.hero h1,.food-atlas-hero h1{font-family:'DM Serif Display',Georgia,ser
   .planner-meal-card { grid-template-columns:88px minmax(0,1fr); }
   .bottom-nav button .nav-label { font-size:8px; }
 }
+
+
+/* Final mobile-first type and navigation correction */
+:root { font-family:'Manrope',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+button,input,select,textarea { font-family:inherit; }
+.avatar-button { margin-left:0; width:42px; height:42px; border-radius:14px; background:#fff5f1; color:#a94b43; border:1px solid #f0dfd8; }
+.bottom-nav {
+  left:0; right:0; bottom:0; transform:none; width:100%; height:calc(70px + env(safe-area-inset-bottom,0px));
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; align-items:stretch;
+  padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px)); border:0; border-top:1px solid #eee7e2;
+  border-radius:0; background:#fff; box-shadow:0 -5px 20px #33241b0a;
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+.bottom-nav button {
+  min-width:0; width:100%; height:54px; padding:3px 0; margin:0; border:0; border-radius:12px;
+  background:transparent; color:#8c8985; display:flex; flex-direction:column; justify-content:center;
+  align-items:center; gap:4px; font-family:inherit; font-size:11px; font-weight:600;
+}
+.bottom-nav button .nav-icon-wrap { width:42px; height:28px; display:grid; place-items:center; border-radius:999px; background:transparent; }
+.bottom-nav button .nav-label { font-size:10px; line-height:1.15; font-weight:650; letter-spacing:0; }
+.bottom-nav button.nav-active { color:#b84943; background:transparent; }
+.bottom-nav button.nav-active .nav-icon-wrap { background:#fff0eb; }
+.bottom-nav button:focus-visible { outline:2px solid #c76c60; outline-offset:-2px; }
+.app-shell { padding-bottom:calc(84px + env(safe-area-inset-bottom,0px)); }
+.planner-page { font-family:'Manrope',system-ui,sans-serif; color:#342c27; }
+.planner-page h1,.planner-page h2,.planner-page strong,.planner-page p,.planner-page small,.planner-page button,.planner-page label { font-family:inherit; }
+.planner-hero { padding:clamp(20px,3.2vw,30px); border-radius:22px; }
+.planner-hero-heading { align-items:center; gap:22px; margin:25px 0 22px; }
+.planner-hero-heading h1 { font-family:'Manrope',system-ui,sans-serif; font-size:clamp(29px,4.2vw,42px); font-weight:800; letter-spacing:-1.7px; line-height:1.12; }
+.planner-hero-heading h1 em { font-family:inherit; font-style:normal; font-weight:500; color:#9c5146; }
+.planner-hero-heading p { margin-top:10px; font-size:14px; line-height:1.65; font-weight:500; color:#76675e; }
+.planner-progress-ring strong { font-family:'Manrope',system-ui,sans-serif; font-size:28px; font-weight:800; }
+.planner-progress-ring strong small { font-size:13px; font-weight:650; }
+.planner-progress-ring span { font-size:9px; font-weight:750; letter-spacing:.25px; }
+.planner-week-navigation strong { font-size:13px; font-weight:750; }
+.planner-servings { font-size:12px; font-weight:700; }
+.planner-servings input { font-family:inherit; font-size:14px; font-weight:800; }
+.planner-day-tab span { font-size:11px; font-weight:800; letter-spacing:.35px; }
+.planner-day-tab strong { font-size:21px; font-weight:800; }
+.planner-day-tab small { font-size:10px; font-weight:600; }
+.planner-focus-heading h2 { font-family:'Manrope',system-ui,sans-serif; font-size:25px; font-weight:800; letter-spacing:-.7px; }
+.planner-focus-heading p { font-size:13px; line-height:1.55; font-weight:500; }
+.planner-reshuffle { font-family:inherit; font-size:12px; font-weight:750; }
+.planner-meal-details { gap:8px; padding:14px 14px 10px; }
+.planner-meal-label { font-size:11px; letter-spacing:.65px; font-weight:850; }
+.planner-origin { font-size:10px; font-weight:650; }
+.planner-meal-details>strong { font-family:'Manrope',system-ui,sans-serif; font-size:16px; font-weight:800; line-height:1.35; letter-spacing:-.25px; }
+.planner-meal-details>small { font-size:12px; line-height:1.45; font-weight:500; }
+.planner-meal-servings { font-size:11px; font-weight:600; }
+.planner-meal-edit { font-family:inherit; font-size:12px; font-weight:750; min-height:39px; }
+.planner-bottom-actions .button { font-family:inherit; font-size:13px; font-weight:750; }
+.planner-sync-note { font-size:11px; line-height:1.55; }
+.auth-provider-unavailable { margin:12px 0; padding:11px 13px; border:1px solid #f0dfd2; border-radius:11px; background:#fff8f1; color:#805e47; font-size:12px; line-height:1.55; }
+@media(max-width:760px) {
+  .bottom-nav { height:calc(68px + env(safe-area-inset-bottom,0px)); padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px)); }
+  .bottom-nav button { height:54px; gap:4px; }
+  .bottom-nav button .nav-icon-wrap { width:40px; height:27px; }
+  .bottom-nav button .nav-label { font-size:10px; }
+  .planner-hero { padding:19px 16px 17px; }
+  .planner-hero-heading { gap:10px; margin:18px 0 16px; }
+  .planner-hero-heading h1 { font-size:clamp(27px,7vw,34px); letter-spacing:-1.2px; }
+  .planner-hero-heading p { max-width:240px; font-size:13px; line-height:1.55; }
+  .planner-progress-ring { width:78px; height:78px; flex-basis:78px; }
+  .planner-progress-ring strong { font-size:23px; }
+  .planner-progress-ring span { font-size:8px; }
+  .planner-week-navigation strong { font-size:12px; }
+  .planner-day-tab { flex-basis:68px; min-height:76px; }
+  .planner-day-tab span { font-size:10px; }
+  .planner-day-tab strong { font-size:19px; }
+  .planner-day-tab small { font-size:9px; }
+  .planner-day-focus { padding:16px 13px; }
+  .planner-focus-heading h2 { font-size:22px; }
+  .planner-focus-heading p { font-size:12px; }
+  .planner-meal-card { grid-template-columns:112px minmax(0,1fr); gap:0; min-height:122px; }
+  .planner-meal-image { width:112px; height:100%; min-height:122px; }
+  .planner-meal-details { padding:10px 11px 6px; gap:5px; }
+  .planner-meal-details>strong { font-size:14px; line-height:1.3; }
+  .planner-meal-details>small { font-size:11px; }
+  .planner-meal-label { font-size:10px; }
+  .planner-origin { font-size:9px; }
+  .planner-meal-servings { font-size:10px; }
+  .planner-meal-edit { min-height:31px; font-size:11px; margin:0 10px 9px; }
+  .planner-bottom-actions { bottom:78px; }
+}
+@media(max-width:370px) {
+  .planner-hero-heading h1 { font-size:27px; }
+  .planner-progress-ring { width:68px; height:68px; flex-basis:68px; }
+  .planner-meal-card { grid-template-columns:94px minmax(0,1fr); }
+  .planner-meal-image { width:94px; }
+}
