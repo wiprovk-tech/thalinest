@@ -34,7 +34,11 @@ The Supabase project was active. Its `public` schema initially had no tables, mi
 - React + TypeScript + Vite project foundation with pinned dependencies.
 - Responsive customer UI using the ThaliNest red design system.
 - Home, regional discovery, recipe cards/details, weekly planner, saved recipes and grocery comparison views.
-- Preference, saved recipe and grocery checklist demo state persisted in browser local storage.
+- Food preferences, saved recipes and grocery checklist demo state persist in browser local storage.
+- Supabase email/password sign-up, sign-in and sign-out dialog added.
+- Signed-in users load and save region/state/cuisine and food-type preferences in their Supabase profile.
+- Region/state/cuisine selector options now load from the Supabase taxonomy, with cascading state and cuisine choices.
+- Added dish/ingredient/cuisine search in the discovery view.
 - Demo recipe and grocery data visibly distinguished from live data.
 - Typed Supabase client configured with the public publishable key only.
 - Generated Supabase database types committed under `src/lib/database.types.ts`.
@@ -71,7 +75,7 @@ No Edge Functions have been deployed yet.
 - Persist meal plans, pantry, saved recipes and grocery lists.
 - Load full recipe ingredients and cooking steps from Supabase.
 - Review regional recipe authenticity, measurements, source attribution and image licensing.
-- Build complete regional/state/cuisine filters backed by the taxonomy tables.
+- Recipe directory content still needs broad editorial coverage and verified ingredient/step records.
 - Build household invitations, family preferences and home-cook roles.
 - Add deterministic ingredient quantity consolidation and unit conversions.
 - Add grocery data provider credentials and verify commercial usage permissions.
