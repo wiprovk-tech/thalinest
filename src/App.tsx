@@ -184,9 +184,9 @@ function App() {
     let active = true;
     async function loadTaxonomy() {
       const [regionsResult, statesResult, cuisinesResult] = await Promise.all([
-        client.from("food_regions").select("id,name,slug,sort_order").eq("is_active", true).order("sort_order"),
-        client.from("states").select("id,name,slug,region_id,sort_order").eq("is_active", true).order("sort_order"),
-        client.from("cuisines").select("id,name,slug,state_id,city_id").eq("is_active", true).order("name"),
+        client!.from("food_regions").select("id,name,slug,sort_order").eq("is_active", true).order("sort_order"),
+        client!.from("states").select("id,name,slug,region_id,sort_order").eq("is_active", true).order("sort_order"),
+        client!.from("cuisines").select("id,name,slug,state_id,city_id").eq("is_active", true).order("name"),
       ]);
       if (!active) return;
       if (regionsResult.error) console.warn("Unable to load food regions:", regionsResult.error);
