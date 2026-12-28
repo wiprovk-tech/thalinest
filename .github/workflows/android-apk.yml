@@ -6,6 +6,10 @@ on:
       - feature/thalinest-foundation
   workflow_dispatch:
 
+concurrency:
+  group: thalinest-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -16,47 +20,36 @@ jobs:
     steps:
       - name: Check out feature branch
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-
       - name: Install Android SDK platform
         run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-
       - name: Build web app
         run: npm run build
         env:
           VITE_SUPABASE_URL: https://xswntgjcbcnyrrhxlatg.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_PiH9_XeBaIVA1QXVUdEI5A_TSo09as1
-
       - name: Create Android project
         run: npx cap add android
-
       - name: Sync web assets to Android
         run: npx cap sync android
-
       - name: Build debug APK
         run: cd android && ./gradlew assembleDebug --no-daemon
-
       - name: Generate APK checksum
         run: sha256sum android/app/build/outputs/apk/debug/app-debug.apk > android/app/build/outputs/apk/debug/app-debug.apk.sha256
-
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
