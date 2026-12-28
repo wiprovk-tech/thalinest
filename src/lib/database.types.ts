@@ -96,6 +96,40 @@ export type Database = {
           },
         ]
       }
+      dish_categories: {
+        Row: {
+          created_at: string
+          description: string
+          display_order: number
+          icon: string
+          id: number
+          is_active: boolean
+          name: string
+          slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          display_order?: number
+          icon?: string
+          id?: number
+          is_active?: boolean
+          name: string
+          slug: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          display_order?: number
+          icon?: string
+          id?: number
+          is_active?: boolean
+          name?: string
+          slug?: string
+        }
+        Relationships: []
+      }
       food_regions: {
         Row: {
           created_at: string
@@ -590,6 +624,95 @@ export type Database = {
           },
           {
             foreignKeyName: "recipes_state_id_fkey"
+            columns: ["state_id"]
+            isOneToOne: false
+            referencedRelation: "states"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      regional_dishes: {
+        Row: {
+          category_id: number
+          cooking_method: string | null
+          created_at: string
+          description: string
+          editorial_status: string
+          food_type: string
+          home_context: string
+          id: string
+          is_published: boolean
+          local_name: string | null
+          meal_types: string[]
+          name: string
+          region_id: number
+          slug: string
+          source_name: string
+          source_url: string | null
+          staple_ingredients: string[]
+          state_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: number
+          cooking_method?: string | null
+          created_at?: string
+          description: string
+          editorial_status?: string
+          food_type: string
+          home_context: string
+          id?: string
+          is_published?: boolean
+          local_name?: string | null
+          meal_types?: string[]
+          name: string
+          region_id: number
+          slug: string
+          source_name: string
+          source_url?: string | null
+          staple_ingredients?: string[]
+          state_id: number
+          updated_at?: string
+        }
+        Update: {
+          category_id?: number
+          cooking_method?: string | null
+          created_at?: string
+          description?: string
+          editorial_status?: string
+          food_type?: string
+          home_context?: string
+          id?: string
+          is_published?: boolean
+          local_name?: string | null
+          meal_types?: string[]
+          name?: string
+          region_id?: number
+          slug?: string
+          source_name?: string
+          source_url?: string | null
+          staple_ingredients?: string[]
+          state_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "regional_dishes_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "dish_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "regional_dishes_region_id_fkey"
+            columns: ["region_id"]
+            isOneToOne: false
+            referencedRelation: "food_regions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "regional_dishes_state_id_fkey"
             columns: ["state_id"]
             isOneToOne: false
             referencedRelation: "states"
