@@ -130,7 +130,6 @@ export function buildDailyMealSuggestions(
       if (!candidates.length) continue;
 
       const slotIndex = offset * slots.length + slots.indexOf(mealSlot);
-      const previousDay = suggestions.filter((item) => item.mealDate === addDaysISO(mealDate, -1));
       const seed = [
         recommendationDay, mealDate, mealSlot,
         preferences.region ?? "all-regions",
