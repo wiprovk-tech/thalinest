@@ -38,3 +38,12 @@ For India, arrange the required TRAI DLT registration, approved sender/header an
 - Configure the web/PWA return origin separately from Android deep links.
 - Test on HTTPS in a normal browser, then test the Android browser handoff and app return after native deep linking is implemented.
 - Verify provider rate limits, error handling, user creation, session persistence and sign-out before enabling sign-in for public users.
+
+## Feature flags in the frontend build
+
+The app now fails closed for providers that are not configured:
+
+- `VITE_GOOGLE_OAUTH_ENABLED=true` only after Google is enabled in Supabase Auth, its client ID/secret are configured, and the deployed app URL is allowlisted.
+- `VITE_PHONE_OTP_ENABLED=true` only after phone auth and a working SMS provider are configured in Supabase Auth.
+
+Leave these values as `false` until the provider setup has been verified. The app intentionally displays an explanation instead of offering a provider that the Auth server rejects.
