@@ -11,10 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "android:sync": "cap sync android",
-    "server:dev": "node --env-file-if-exists=.env --watch server/index.js",
-    "server:start": "node --env-file-if-exists=.env server/index.js",
-    "server:test": "node --test server/*.test.js"
+    "android:sync": "cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
