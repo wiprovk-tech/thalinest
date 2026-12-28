@@ -98,7 +98,7 @@ No Edge Functions have been deployed yet. No live grocery provider endpoints, cr
 
 - Review and correct the six starter recipes' quantities, authenticity, steps and source attribution with an editor / recipe reviewer before production reliance.
 - Add pantry expiry-date alerts, storage locations and bulk inventory tools.
-- Persist saved recipes to user accounts (they currently remain device-local).
+- Persist saved recipes to user accounts (implemented in the current feature branch using the existing `saved_recipes` table and user-scoped RLS).
 - Add household invitations, family preferences, home-cook roles and a cook-facing menu view.
 - Expand the recipe catalogue with verified regional content and licensed imagery.
 - Add unit coverage and browser-level end-to-end tests using a dedicated test environment.
