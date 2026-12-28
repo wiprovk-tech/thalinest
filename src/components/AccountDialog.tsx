@@ -160,7 +160,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
   async function sendPhoneOtp() {
     resetFeedback();
     if (!phoneAvailable) {
-      setError("Phone OTP is not enabled in the connected Supabase project. Enable Phone and configure an SMS provider in Supabase Auth first.");
+      setError("Phone OTP is not enabled in Supabase. Enable Phone sign-in and complete the 2Factor Send SMS Hook setup first.");
       return;
     }
     if (!supabase) {
@@ -347,14 +347,14 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
               </div>
             )}
             {mode === "signin" && !providerSettingsLoading && !phoneAvailable && (
-              <p className="auth-provider-unavailable" role="status">Phone OTP is not ready. Enable Phone in Supabase Authentication and configure a supported SMS provider; this screen will detect it automatically.</p>
+              <p className="auth-provider-unavailable" role="status">Phone OTP is not ready. Enable Phone in Supabase Authentication → Sign In / Providers and configure the 2Factor Send SMS Hook in Authentication → Hooks.</p>
             )}
 
             {mode === "signin" && method === "phone" ? (
               <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="auth-phone-form">
                 <label className="field-label" htmlFor="thalinest-phone">Mobile number</label>
                 <input id="thalinest-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" disabled={otpSent} required />
-                {phoneUnavailable && <p className="auth-phone-help">{providerSettingsLoading ? "Checking phone verification availability…" : "SMS OTP is unavailable until Phone auth and an SMS provider are enabled in Supabase."}</p>}
+                {phoneUnavailable && <p className="auth-phone-help">{providerSettingsLoading ? "Checking phone verification availability…" : "SMS OTP is unavailable until Phone auth and the 2Factor Send SMS Hook are enabled in Supabase."}</p>}
                 {otpSent && (
                   <>
                     <label className="field-label" htmlFor="thalinest-otp">6-digit verification code</label>
