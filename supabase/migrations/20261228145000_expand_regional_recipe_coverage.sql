@@ -486,7 +486,7 @@ with recipe_data as (
       "state":"lakshadweep","cuisine":"lakshadweep","foodType":"egg","mealTypes":["breakfast","snack"],
       "servings":4,"prep":20,"cook":20,"difficulty":"medium",
       "sourceName":"Central Plantation Crops Research Institute / Coconut Development Board, Coconut Enterprises in Lakshadweep — Kilanji and coconut-jaggery pairing; ThaliNest home-style method adaptation; local review pending",
-      "sourceUrl":"https://cpcri.gov.in/filemgr/webfs/publication/Coconut_Enterprises_in_Lakshadweep.pdf#page=136",
+      "sourceUrl":"https://cpcri.gov.in/filemgr/webfs/publication/Coconut_Enterprises_in_Lakshadweep.pdf",
       "ingredients":[
         {"name":"Raw rice","category":"grains","quantity":180,"unit":"g"},
         {"name":"Egg","category":"eggs","quantity":100,"unit":"g"},
