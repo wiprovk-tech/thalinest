@@ -1189,3 +1189,7 @@ small,.eyebrow,.muted-eyebrow { font-size:var(--text-xs); }
   .planner-page h2,.planner-focus-heading h2 { font-size:1.375rem; }
   .planner-meal-details>strong { font-size:.875rem; }
 }
+
+
+/* Respectfully show regional dishes without using unrelated stock food photos. */
+.recipe-image-placeholder{height:100%;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(circle at 50% 40%,#fff5e6 0,#f4e5d1 52%,#ead7c1 100%);color:#76533e}.recipe-image-placeholder>span{font-size:44px;line-height:1}.recipe-image-placeholder small{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8b6b54}
