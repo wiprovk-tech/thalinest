@@ -16,3 +16,10 @@
 - Added GitHub Actions validation for dependency installation, TypeScript checks, and Vite production build.
 - Corrected the initial workflow configuration to work before a lockfile is committed.
 - Verified the foundation branch with a successful GitHub Actions run.
+
+## 2026-12-28 — Authentication and dynamic discovery
+- Added email/password Supabase sign-up, sign-in and sign-out UI.
+- Added account-backed load/save for the user's region, state, cuisine and food-type preferences.
+- Added live region/state/cuisine selector data sourced from the Supabase taxonomy, including cascading state and cuisine choices.
+- Added recipe search across dish names, ingredients, states and cuisines.
+- Verified dependency installation, TypeScript type-check and production build in GitHub Actions run 52247030822.
