@@ -14,8 +14,6 @@ export const supabase = isSupabaseConfigured
 
 export interface AuthProviderAvailability {
   google: boolean;
-  phone: boolean;
-  smsProvider: string | null;
 }
 
 /**
@@ -25,7 +23,7 @@ export interface AuthProviderAvailability {
  */
 export async function getAuthProviderAvailability(): Promise<AuthProviderAvailability> {
   if (!isSupabaseConfigured || !supabaseUrl || !supabasePublishableKey) {
-    return { google: false, phone: false, smsProvider: null };
+    return { google: false };
   }
 
   const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/settings`, {
@@ -40,15 +38,9 @@ export async function getAuthProviderAvailability(): Promise<AuthProviderAvailab
 
   const settings = await response.json() as {
     external?: Record<string, boolean | undefined>;
-    sms_provider?: string | null;
   };
-  const smsProvider = typeof settings.sms_provider === "string" && settings.sms_provider.trim()
-    ? settings.sms_provider.trim()
-    : null;
 
   return {
     google: settings.external?.google === true,
-    phone: settings.external?.phone === true && smsProvider !== null,
-    smsProvider,
   };
 }
