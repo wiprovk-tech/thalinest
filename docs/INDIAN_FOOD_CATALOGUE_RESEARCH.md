@@ -86,3 +86,40 @@ The audit explains why the product can still feel narrow despite the Food Atlas:
 - The Home recipe shelf now rotates a six-recipe daily selection that intentionally spreads across regions, states, cuisines and meal styles. Searching reveals every matching published guide; a separate control expands the full catalogue.
 - Do not mark the 170 discovery records as locally reviewed, or silently turn their ingredient lists into grocery quantities. A recipe needs its own measured ingredients, serving yield, ordered method and traceable source.
 - The next content wave should be chosen by missing-region/state and meal-slot coverage, with additional Northeast, Himalayan, island, tribal, coastal and underrepresented food traditions. Add recipes only as clearly labelled home-style guides until a cook from the relevant tradition has reviewed them.
+
+
+## Recipe expansion wave 2 — 28 December 2026
+
+A second, migration-only batch adds **18 additional structured home-style guides spanning 17 currently uncovered states/UTs**. It is a proposal for the next database migration, not a statement that production data has already changed. The new records include measured starting quantities, servings, prep/cook times and ordered steps, and each is labelled `editorial_review_pending`.
+
+| State / UT gap addressed | New guide | Regional evidence used |
+|---|---|---|
+| Madhya Pradesh | Malwa Bhutte ka Kees | Incredible India describes grated maize cooked with ghee, milk and spices. |
+| Andaman and Nicobar Islands | Andaman Coconut Fish Curry | NITI Aayog describes locally caught fish in coconut gravy with rice. |
+| Chandigarh | Chandigarh Naan with Chana | NITI Aayog describes tandoor-baked naan with spiced chana and chutney. |
+| Delhi | Old Delhi Nalli Nihari | Incredible India describes Old Delhi nihari as a slow-cooked breakfast stew. |
+| Haryana | Haryanvi Bajra Roti with Bathua Raita | NITI Aayog records bajra roti and bathua raita among Haryana foods. |
+| Ladakh | Ladakhi Paba with Tangtur | NITI Aayog describes barley-based paba with a buttermilk-based vegetable curry. |
+| Uttar Pradesh | Awadhi Mutton Dum Biryani | Incredible India and NITI Aayog describe Lucknow/Awadhi dum-style biryani. |
+| Uttarakhand | Garhwali Chainsoo | NITI Aayog identifies Chainsoo as a roasted black-gram preparation. |
+| Arunachal Pradesh | Monpa Zan Millet Porridge | NITI Aayog describes Zan as a Monpa millet porridge served with meat or vegetable stew. |
+| Manipur | Manipuri Vegetable Eromba | Kamjong District Administration lists Eromba; regional food documentation records vegetable-and-chilli versions, including variations with or without fermented fish. |
+| Meghalaya | Khasi Jadoh | NITI Aayog describes red rice cooked with pork and spices. |
+| Mizoram | Mizo Vegetable Bai | NITI Aayog describes Bai as a vegetable stew with fermented soybeans or pork; this record is the vegetarian variant. |
+| Nagaland | Naga Vawksa Rep (Smoked Pork) | NITI Aayog identifies smoked pork as a local delicacy. |
+| Tripura | Tripuri Wahan Mosdeng | NITI Aayog describes a pork dish with green chillies, onion and roasted spices. |
+| Lakshadweep | Lakshadweep Maas Riha | NITI Aayog describes a creamy tuna curry with coconut and island spices. |
+| Lakshadweep | Lakshadweep Kilanji | The Coconut Development Board / CPCRI documents the rice-and-egg crepe served with coconut milk sweetened with local coconut jaggery. |
+| Puducherry | Puducherry Kari Meen Varuval | NITI Aayog describes a spicy fried fish preparation using pearl spot or pomfret. |
+| Dadra and Nagar Haveli and Daman and Diu | Dadra & Nagar Haveli Suran Bhaji | NITI Aayog identifies the spicy yam preparation in local food traditions. |
+
+### Evidence and limits
+
+- [NITI Aayog — Divya Bharat: A Window to the Soul of India](https://www.niti.gov.in/node/2250) is used for state-wise food identity and dish descriptions. It is not a standardized recipe or source for the exact quantities in the app.
+- [Incredible India — Malwa cuisine](https://www.incredibleindia.gov.in/en/madhya-pradesh/indore/malwa-cuisine-of-madhya-pradesh), [Delhi food and cuisine](https://www.prod.incredibleindia.gov.in/content/incredible-india-v2/en/destinations/delhi/food-and-cuisine.html), and [Uttar Pradesh culinary journey](https://www.incredibleindia.gov.in/en/destinations/uttar-pradesh) provide region-specific dish context.
+- [Kamjong District Administration — Culinary Delights](https://kamjong.nic.in/culinary-delights/) documents Manipuri Eromba and other regional dishes. The Indian Journal of Home Science article [Traditional Manipuri cuisine documentation](https://kiran.nic.in/pdf/IJHF/Special_Issue_2019/19.pdf) discusses vegetable combinations and Eromba variations.
+- [Central Plantation Crops Research Institute / Coconut Development Board — Coconut Enterprises in Lakshadweep](https://cpcri.gov.in/filemgr/webfs/publication/Coconut_Enterprises_in_Lakshadweep.pdf) records the local coconut-jaggery tradition and Kilanji pairing.
+
+**Important product rule:** the linked sources support dish identity and regional context. ThaliNest’s measured quantities and step sequences in this wave are practical household adaptations, not quotations, certified methods or claims of a single canonical recipe. Each guide is explicitly pending local cook review. Meat, fish, fermented ingredients and vegetarian adaptations are labelled as such; a vegetarian adaptation must not be mistaken for the only traditional form.
+
+The migration is intentionally idempotent by recipe slug and has not been run against production. When approved and deployed through the protected migration process, it is expected to raise the planner catalogue from 36 to 54 guides and add recipe coverage for the 17 states/UTs that had none in the audit. The recipe inventory would then have at least one guide linked to all 36 states/UT records in the database; this is a coverage milestone, not a claim that the catalogue represents the full culinary depth of those places.
