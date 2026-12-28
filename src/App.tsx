@@ -97,6 +97,7 @@ function App() {
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [toast, setToast] = useState("");
   const [planWeekStart, setPlanWeekStart] = useState(() => getMondayISO());
+  const [recommendationDay, setRecommendationDay] = useState(() => toLocalISODate(new Date()));
   const [planAssignments, setPlanAssignments] = useState<PlanAssignment[]>(() => readStorage(planStorageKey(getMondayISO()), []));
   const [planServings, setPlanServings] = useState(2);
   const [mealPlanId, setMealPlanId] = useState<string | null>(null);
@@ -129,7 +130,9 @@ function App() {
     : ["Hyderabadi", "Mysorean", "Mangalorean", "Udupi", "Coorg", "Chettinad", "Kongunadu", "Tamil", "Malabar", "Punjabi", "Awadhi", "Bengali", "Maharashtrian", "Gujarati", "Goan"];
 
   useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
-  useEffect(() => localStorage.setItem(savedKey, JSON.stringify(savedIds)), [savedIds]);
+  useEffect(() => {
+    if (!authUser) localStorage.setItem(savedKey, JSON.stringify(savedIds));
+  }, [savedIds, authUser]);
   useEffect(() => localStorage.setItem(shoppingKey, JSON.stringify(shoppingItems)), [shoppingItems]);
   useEffect(() => {
     if (!authUser) localStorage.setItem(pantryKey, JSON.stringify(pantryItems));
@@ -144,6 +147,40 @@ function App() {
       setPantryUnit(first.defaultUnit);
     }
   }, [pantryIngredientOptions, pantryIngredientChoice]);
+
+  useEffect(() => {
+    const updateRecommendationDay = () => {
+      const today = toLocalISODate(new Date());
+      setRecommendationDay((current) => current === today ? current : today);
+    };
+    const timer = window.setInterval(updateRecommendationDay, 60_000);
+    document.addEventListener("visibilitychange", updateRecommendationDay);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateRecommendationDay);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !authUser) {
+      setSavedIds(readStorage(savedKey, []));
+      return;
+    }
+    let active = true;
+    async function loadSavedRecipes() {
+      const { data, error } = await supabase!
+        .from("saved_recipes")
+        .select("recipe_id")
+        .eq("user_id", authUser!.id);
+      if (error) throw error;
+      if (active) setSavedIds((data ?? []).map((row) => row.recipe_id));
+    }
+    void loadSavedRecipes().catch((error) => {
+      console.warn("Unable to load saved ThaliNest recipes:", error);
+      if (active) setToast("Saved dishes could not be loaded from your account.");
+    });
+    return () => { active = false; };
+  }, [authUser]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -195,7 +232,7 @@ function App() {
         setMealPlanId(null);
         setPlanServings(2);
         const storedAssignments = readStorage<PlanAssignment[]>(planStorageKey(planWeekStart), []);
-        const dailySuggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, 2);
+        const dailySuggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, 2, recommendationDay);
         setPlanAssignments(mergeDailyMealSuggestions(storedAssignments, dailySuggestions));
         setPlanLoading(false);
         return;
@@ -215,7 +252,7 @@ function App() {
         if (!planRow) {
           setMealPlanId(null);
           setPlanServings(2);
-          setPlanAssignments(buildDailyMealSuggestions(planWeekStart, recipes, preferences, 2));
+          setPlanAssignments(buildDailyMealSuggestions(planWeekStart, recipes, preferences, 2, recommendationDay));
           return;
         }
 
@@ -258,7 +295,7 @@ function App() {
         if (active) {
           setMealPlanId(planRow.id);
           setPlanServings(planRow.servings);
-          const refreshedSuggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planRow.servings);
+          const refreshedSuggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planRow.servings, recommendationDay);
           setPlanAssignments(mergeDailyMealSuggestions(assignments, refreshedSuggestions));
         }
       } catch (caught) {
@@ -272,7 +309,7 @@ function App() {
 
     void loadWeekPlan();
     return () => { active = false; };
-  }, [authUser, planWeekStart, recipes, preferences.region, preferences.state, preferences.cuisine, preferences.foodType]);
+  }, [authUser, planWeekStart, recipes, preferences.region, preferences.state, preferences.cuisine, preferences.foodType, recommendationDay]);
 
   useEffect(() => {
     if (!supabase || !authUser) {
@@ -528,15 +565,30 @@ function App() {
 
   function refreshDailySuggestions() {
     const recommendationDay = `${toLocalISODate(new Date())}|${Date.now()}`;
-    const suggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planServings, recommendationDay);
+    const suggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planServings, `${recommendationDay}|${Date.now()}`);
     const next = mergeDailyMealSuggestions(planAssignments, suggestions);
     setPlanAssignments(next);
     if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(next));
     notify("Regional meal suggestions refreshed. Your manual selections were kept.");
   }
 
-  function toggleSaved(id: string) {
-    setSavedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  async function toggleSaved(id: string) {
+    const wasSaved = savedIds.includes(id);
+    const next = wasSaved ? savedIds.filter((item) => item !== id) : [...savedIds, id];
+    setSavedIds(next);
+
+    if (!authUser || !supabase) return;
+    const result = wasSaved
+      ? await supabase.from("saved_recipes").delete().eq("user_id", authUser.id).eq("recipe_id", id)
+      : await supabase.from("saved_recipes").upsert(
+          { user_id: authUser.id, recipe_id: id },
+          { onConflict: "user_id,recipe_id" },
+        );
+    if (result.error) {
+      setSavedIds(wasSaved ? [...next, id] : next.filter((savedId) => savedId !== id));
+      notify("Could not sync this saved dish. Please try again.");
+      console.warn("Unable to update saved ThaliNest recipe:", result.error);
+    }
   }
 
   function updatePlanSlot(mealDate: string, mealSlot: MealSlot, recipeId: string) {
