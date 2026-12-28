@@ -83,7 +83,10 @@ function App() {
   const [shoppingListId, setShoppingListId] = useState<string | null>(null);
   const [pantryItems, setPantryItems] = useState<PantryStock[]>(() => readStorage(pantryKey, []));
   const [pantryIngredientOptions, setPantryIngredientOptions] = useState<IngredientOption[]>(fallbackIngredientOptions);
-  const [pantryIngredientChoice, setPantryIngredientChoice] = useState("");
+  const [pantryIngredientChoice, setPantryIngredientChoice] = useState(() => {
+    const first = fallbackIngredientOptions[0];
+    return first ? (first.id ?? `local:${first.name}`) : "";
+  });
   const [pantryQuantity, setPantryQuantity] = useState("100");
   const [pantryUnit, setPantryUnit] = useState("g");
   const [pantryLoading, setPantryLoading] = useState(false);
@@ -597,6 +600,89 @@ function App() {
     })));
     setShoppingListId(listId);
     setGroceryError("");
+  }
+
+  async function addPantryStock() {
+    const selected = pantryIngredientOptions.find((item) => (item.id ?? `local:${item.name}`) === pantryIngredientChoice);
+    const quantity = Number(pantryQuantity);
+    if (!selected || !Number.isFinite(quantity) || quantity <= 0) {
+      setPantryError("Choose an ingredient and enter a quantity greater than zero.");
+      return;
+    }
+    setPantrySaving(true);
+    setPantryError("");
+    try {
+      if (authUser && supabase) {
+        if (!selected.id) throw new Error("The saved ingredient catalogue is still loading. Please try again.");
+        const client = supabase;
+        const { data: existing, error: lookupError } = await client!
+          .from("pantry_items")
+          .select("id,quantity")
+          .eq("user_id", authUser.id)
+          .eq("ingredient_id", selected.id)
+          .eq("unit", pantryUnit)
+          .maybeSingle();
+        if (lookupError) throw lookupError;
+        if (existing) {
+          const { error } = await client!.from("pantry_items")
+            .update({ quantity: Number(existing.quantity) + quantity })
+            .eq("id", existing.id);
+          if (error) throw error;
+        } else {
+          const { error } = await client!.from("pantry_items").insert({
+            user_id: authUser.id,
+            ingredient_id: selected.id,
+            custom_name: null,
+            quantity,
+            unit: pantryUnit,
+          });
+          if (error) throw error;
+        }
+        setPantryItems(await fetchPantryStocks(authUser.id));
+      } else {
+        setPantryItems((current) => {
+          const match = current.find((item) =>
+            item.ingredientId === selected.id &&
+            item.name.toLowerCase() === selected.name.toLowerCase() &&
+            item.unit === pantryUnit
+          );
+          if (match) return current.map((item) => item.id === match.id ? { ...item, quantity: item.quantity + quantity } : item);
+          return [...current, {
+            id: `local:${selected.id ?? selected.name}|${pantryUnit}`,
+            ingredientId: selected.id,
+            name: selected.name,
+            category: selected.category,
+            quantity,
+            unit: pantryUnit,
+          }];
+        });
+      }
+      setPantryQuantity("100");
+      notify(`${selected.name} added to your pantry.`);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Unable to update your pantry.";
+      setPantryError(message);
+      notify(message);
+    } finally {
+      setPantrySaving(false);
+    }
+  }
+
+  async function removePantryStock(item: PantryStock) {
+    setPantryError("");
+    try {
+      if (authUser && supabase && !item.id.startsWith("local:")) {
+        const { error } = await supabase.from("pantry_items").delete().eq("id", item.id);
+        if (error) throw error;
+        setPantryItems(await fetchPantryStocks(authUser.id));
+      } else {
+        setPantryItems((current) => current.filter((row) => row.id !== item.id));
+      }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Unable to remove this pantry item.";
+      setPantryError(message);
+      notify(message);
+    }
   }
 
   async function createGroceryList() {
