@@ -40,5 +40,6 @@
 - Added a pantry stock editor to the grocery basket.
 - Signed-in users add, increase and remove ingredient quantities in their Supabase pantry.
 - Preview users keep a device-local pantry.
+- Added a unique index so the same user cannot create duplicate stock rows for one ingredient/unit.
 - Local grocery calculation now deducts matching pantry stock as well.
 - Database-backed recalculation continues to deduct pantry amounts on the server.
