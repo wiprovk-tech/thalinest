@@ -35,10 +35,10 @@ Last inspected: 2026-12-28
 - The food atlas uses a readable Manrope + DM Serif Display type system, larger card typography, spacious photo-led layouts and warm editorial colours. Existing app typography and navigation were also raised to a more readable mobile-first scale.
 - Regional dish references live in separate `regional_dishes` and `dish_categories` tables. They are intentionally not used by the grocery calculator until independently converted into measured, reviewed recipes with quantities and steps.
 - All 170 initial regional entries are marked `needs_local_review`; they are representative food traditions, not a ranking or statistically verified list of India's favourite home-cooked dishes. Research methodology and image attributions are documented in [docs/food-atlas-curation.md](./docs/food-atlas-curation.md).
-- Supabase email/password sign-up, sign-in and sign-out UI.
+- Supabase Google OAuth sign-in, phone-number SMS OTP sign-in/verification, and existing email/password sign-in/sign-up UI. Google OAuth credentials and SMS delivery provider still require configuration in Supabase Auth; see [docs/auth-provider-setup.md](./docs/auth-provider-setup.md).
 - Signed-in users load and save broad food-region, cuisine and food-type preferences in their Supabase profile. State is not required.
-- Broad food-region/cuisine selector options load from the Supabase taxonomy; the user can choose All India or change region.
-- Weekly planner with previous/next week navigation, breakfast/lunch/dinner selectors, household servings, and Save Week.
+- Broad food-region/cuisine selector options load from the Supabase taxonomy; the user can choose All India or change region. Preference, pantry and Explore dropdown controls use a consistent custom visual treatment.
+- Weekly planner with previous/next week navigation, photo-led breakfast/lunch/dinner cards, a searchable dish gallery for changing/clearing each slot, household servings, and Save Week.
 - The planner pre-fills daily region-based suggestions using deterministic pseudo-random selection keyed to the date and preference; reopening on the same day stays stable, while a new day can rotate suggested meals.
 - Every suggested assignment is marked `daily_suggestion`; manual user changes are marked `manual` and retained when daily suggestions refresh. The user can choose any other published recipe or explicitly reshuffle suggestions.
 - Signed-in weekly plans load from and save to Supabase across sessions/devices.
@@ -56,6 +56,7 @@ Last inspected: 2026-12-28
 - Backend and third-party integration rules are documented in [docs/backend-integration-contract.md](./docs/backend-integration-contract.md).
 - Architecture, development guide, changelog and implementation status documentation.
 - GitHub Actions CI: dependency install, TypeScript type-check and Vite production build.
+- Auth provider configuration is not complete until Google client credentials, the production redirect allowlist and an SMS provider are configured in the Supabase dashboard. Native Android OAuth deep-link callback setup also remains a separate release task.
 
 ## Supabase database status — verified
 
