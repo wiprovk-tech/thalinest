@@ -122,7 +122,7 @@ with recipe_data as (
     {
       "slug":"old-delhi-nalli-nihari",
       "name":"Old Delhi Nalli Nihari",
-      "description":"A long-simmered mutton-shank stew associated with Old Delhi, traditionally eaten with naan or khamiri roti. This pressure-cooker-friendly household guide is not a substitute for specialist overnight nihari methods.",
+      "description":"A long-simmered mutton-shank stew associated with Old Delhi, traditionally eaten with naan or khamiri roti. This shortened home-style guide is not a substitute for specialist overnight nihari methods.",
       "state":"delhi","cuisine":"delhi","foodType":"non_vegetarian","mealTypes":["breakfast","lunch"],
       "servings":4,"prep":25,"cook":210,"difficulty":"advanced",
       "sourceName":"Incredible India, Delhi food and cuisine — Old Delhi nihari context; ThaliNest home-style method adaptation; local review pending",
@@ -370,29 +370,30 @@ with recipe_data as (
       ]
     },
     {
-      "slug":"nagaland-vawksa-rep",
-      "name":"Naga Vawksa Rep (Smoked Pork)",
-      "description":"A home-style smoked pork preparation served with rice and spicy accompaniments. The smokiness and accompanying greens vary across Naga communities; this guide uses already-smoked pork.",
+      "slug":"nagaland-axone-pork",
+      "name":"Nagaland Axone Pork",
+      "description":"A Nagaland pork preparation cooked with axone (fermented soybeans), a strongly flavoured ingredient used in several Naga food traditions. Fermentation intensity and added greens vary by community and household.",
       "state":"nagaland","cuisine":"naga","foodType":"non_vegetarian","mealTypes":["lunch","dinner"],
       "servings":4,"prep":15,"cook":50,"difficulty":"medium",
-      "sourceName":"NITI Aayog, Divya Bharat — Mizoram/Nagaland regional food context for smoked pork; ThaliNest home-style method adaptation; local review pending",
+      "sourceName":"NITI Aayog, Divya Bharat — Nagaland Axone Pork context; ThaliNest home-style method adaptation; local review pending",
       "sourceUrl":"https://www.niti.gov.in/node/2250",
       "ingredients":[
-        {"name":"Smoked pork","category":"meat","quantity":550,"unit":"g"},
-        {"name":"Bamboo shoots","category":"vegetables","quantity":100,"unit":"g"},
+        {"name":"Pork shoulder","category":"meat","quantity":550,"unit":"g"},
+        {"name":"Fermented soybeans (axone)","category":"pulses","quantity":75,"unit":"g"},
+        {"name":"Onion","category":"vegetables","quantity":100,"unit":"g"},
         {"name":"Green chilli","category":"vegetables","quantity":10,"unit":"g"},
         {"name":"Ginger","category":"vegetables","quantity":15,"unit":"g"},
         {"name":"Garlic","category":"vegetables","quantity":12,"unit":"g"},
         {"name":"Tomato","category":"vegetables","quantity":100,"unit":"g"},
         {"name":"Mustard greens","category":"vegetables","quantity":100,"unit":"g"},
-        {"name":"Salt","category":"other","quantity":4,"unit":"g"}
+        {"name":"Salt","category":"other","quantity":3,"unit":"g"}
       ],
       "steps":[
-        "Cut smoked pork into bite-sized pieces. Check the saltiness before seasoning.",
-        "Add pork to a pot with ginger, garlic and enough water to partly cover. Simmer until tender.",
-        "Add bamboo shoots, green chillies and tomato. Continue cooking until the flavours combine.",
-        "Add mustard greens near the end and cook until just tender.",
-        "Taste before adding salt. Serve hot with rice and a fresh chilli accompaniment."
+        "Cut pork into small pieces. Rinse axone briefly only if it is exceptionally salty; its fermented aroma is a defining part of this dish.",
+        "Cook pork in a covered pot with ginger, garlic and enough water to partly cover until tender.",
+        "Add onion, tomato and green chillies; cook until softened.",
+        "Stir in axone and simmer gently so it seasons the pork. Add a little water if the mixture becomes too dry.",
+        "Add mustard greens near the end and cook until just tender. Taste before adding salt; serve hot with rice."
       ]
     },
     {
