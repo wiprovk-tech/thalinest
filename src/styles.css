@@ -1198,3 +1198,5 @@ small,.eyebrow,.muted-eyebrow { font-size:var(--text-xs); }
 .recipe-reference-note strong{font-size:11px;color:#493d33}
 .recipe-reference-note a{color:var(--red);font-weight:700;text-decoration:none}
 .recipe-editorial-note{font-size:11px;color:#777;line-height:1.5;margin:10px 0 14px}
+
+.recipe-review-status{display:inline-flex;margin-top:5px;padding:4px 7px;border-radius:999px;background:#fff5e8;color:#83551e;font-size:9px;font-weight:700;letter-spacing:.01em}
