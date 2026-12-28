@@ -35,3 +35,10 @@
 - Applied the planner/catalog migrations to Supabase and verified all 16 public tables still have RLS enabled.
 - Passed transaction-scoped authenticated smoke test: 2 meal slots, 12 grocery ingredients, 100 g pantry rice deducted from 220 g planned rice, and purchased status preserved after recalculation. Test transaction rolled back.
 - GitHub Actions run 52249183621 passed dependency installation, TypeScript type-check and production build.
+
+## 2026-12-28 — Pantry stock editor
+- Added a pantry stock editor to the grocery basket.
+- Signed-in users add, increase and remove ingredient quantities in their Supabase pantry.
+- Preview users keep a device-local pantry.
+- Local grocery calculation now deducts matching pantry stock as well.
+- Database-backed recalculation continues to deduct pantry amounts on the server.
