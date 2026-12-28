@@ -339,7 +339,7 @@ function App() {
     const client = supabase; if (!client) return;
     let active = true;
     async function loadRecipes() {
-      const { data: recipeRows, error } = await client.from("recipes").select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).limit(100);
+      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).limit(100);
       if (!active || error || !recipeRows?.length) { if (error) console.warn("Unable to load published recipes:", error); return; }
       const recipeIds = recipeRows.map((row) => row.id);
       const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
@@ -351,7 +351,7 @@ function App() {
       if (stepRowsError) console.warn("Unable to load recipe steps:", stepRowsError);
       const ingredientIds = [...new Set((recipeIngredientRows ?? []).map((row) => row.ingredient_id))];
       const { data: ingredientRows, error: ingredientNamesError } = ingredientIds.length
-        ? await client.from("ingredients").select("id,name,category,default_unit").in("id", ingredientIds)
+        ? await client!.from("ingredients").select("id,name,category,default_unit").in("id", ingredientIds)
         : { data: [], error: null };
       if (!active) return;
       if (ingredientNamesError) console.warn("Unable to load ingredient names:", ingredientNamesError);
