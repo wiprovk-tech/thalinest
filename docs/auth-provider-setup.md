@@ -47,3 +47,13 @@ The app now fails closed for providers that are not configured:
 - `VITE_PHONE_OTP_ENABLED=true` only after phone auth and a working SMS provider are configured in Supabase Auth.
 
 Leave these values as `false` until the provider setup has been verified. The app intentionally displays an explanation instead of offering a provider that the Auth server rejects.
+
+## Configure frontend build flags in GitHub Actions
+
+After the provider setup has been completed and tested in Supabase, add these **Actions variables** in the GitHub repository settings (Settings → Secrets and variables → Actions → Variables):
+
+- `VITE_GOOGLE_OAUTH_ENABLED=true`
+- `VITE_PHONE_OTP_ENABLED=true`
+- `VITE_AUTH_REDIRECT_URL=https://your-deployed-app.example` (only when different from the app origin)
+
+These are public feature flags and redirect destinations, not secrets. Keep the Google OAuth client secret and SMS provider credentials inside the Supabase Auth provider settings. Both web CI and Android APK builds read the repository variables; missing variables default to disabled.
