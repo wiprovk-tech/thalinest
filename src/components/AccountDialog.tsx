@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, LoaderCircle, LogOut, Mail, Phone, UserRound, X } from "lucide-react";
-import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { getAuthProviderAvailability, isSupabaseConfigured, supabase } from "../lib/supabase";
 
 interface AccountDialogProps {
   open: boolean;
@@ -14,8 +14,6 @@ interface AccountDialogProps {
 type AccountMode = "signin" | "signup";
 type SignInMethod = "phone" | "email";
 
-const googleOAuthEnabled = import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === "true";
-const phoneOtpEnabled = import.meta.env.VITE_PHONE_OTP_ENABLED === "true";
 
 function withAuthTimeout<T>(request: Promise<T>, message: string, timeoutMs = 20000): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -46,12 +44,45 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [googleUnavailable, setGoogleUnavailable] = useState(!googleOAuthEnabled);
-  const [phoneUnavailable, setPhoneUnavailable] = useState(!phoneOtpEnabled);
+  const [providerSettingsLoading, setProviderSettingsLoading] = useState(true);
+  const [googleAvailable, setGoogleAvailable] = useState(false);
+  const [phoneAvailable, setPhoneAvailable] = useState(false);
+  const [providerSettingsError, setProviderSettingsError] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  const phoneUnavailable = providerSettingsLoading || !phoneAvailable;
   const normalisedPhone = phone.trim().replace(/[^\d+]/g, "");
+
+  useEffect(() => {
+    if (!open || user || !isSupabaseConfigured) return;
+    let active = true;
+    setProviderSettingsLoading(true);
+    setProviderSettingsError("");
+    void getAuthProviderAvailability()
+      .then((availability) => {
+        if (!active) return;
+        setGoogleAvailable(availability.google);
+        setPhoneAvailable(availability.phone);
+      })
+      .catch((caught) => {
+        if (!active) return;
+        setGoogleAvailable(false);
+        setPhoneAvailable(false);
+        setProviderSettingsError(errorMessage(caught, "Unable to check Supabase sign-in settings."));
+      })
+      .finally(() => {
+        if (active) setProviderSettingsLoading(false);
+      });
+    return () => { active = false; };
+  }, [open, user]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResendCooldown((current) => Math.max(0, current - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     if (open && callbackError) {
@@ -78,8 +109,8 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
 
   async function handleGoogleSignIn() {
     resetFeedback();
-    if (!googleOAuthEnabled) {
-      setError("Google sign-in is not enabled in this build yet. Enable the Google provider in Supabase Auth first.");
+    if (!googleAvailable) {
+      setError("Google sign-in is not enabled in the connected Supabase project yet. Enable Google in Supabase Authentication → Sign In / Providers and add the app redirect URLs.");
       return;
     }
     if (!supabase) {
@@ -106,8 +137,8 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
       window.location.assign(data.url);
     } catch (caught) {
       if (isProviderDisabled(caught)) {
-        setGoogleUnavailable(true);
-        setError("Google sign-in is disabled in the connected Supabase project. Use email sign-in, or enable Google under Supabase Authentication → Sign In / Providers.");
+        setGoogleAvailable(false);
+        setError("Google sign-in is disabled in the connected Supabase project. Enable Google under Supabase Authentication → Sign In / Providers.");
       } else {
         setError(errorMessage(caught, "Unable to start Google sign-in."));
       }
@@ -118,8 +149,8 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
 
   async function sendPhoneOtp() {
     resetFeedback();
-    if (!phoneOtpEnabled) {
-      setError("Mobile OTP is not enabled on the authentication server yet. The SMS provider must be configured in Supabase first.");
+    if (!phoneAvailable) {
+      setError("Phone OTP is not enabled in the connected Supabase project. Enable Phone and configure an SMS provider in Supabase Auth first.");
       return;
     }
     if (!supabase) {
@@ -141,11 +172,12 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
       setPhone(normalisedPhone);
       setOtpSent(true);
       setOtp("");
+      setResendCooldown(60);
       setMessage("A verification code has been requested for " + normalisedPhone + ".");
     } catch (caught) {
       if (isProviderDisabled(caught)) {
-        setPhoneUnavailable(true);
-        setError("Phone sign-in is disabled in the connected Supabase project. No SMS was sent. Use email sign-in, or enable Phone and configure an SMS provider in Supabase Authentication.");
+        setPhoneAvailable(false);
+        setError("Phone sign-in is disabled in the connected Supabase project. No SMS was sent. Enable Phone and configure an SMS provider in Supabase Authentication.");
       } else {
         setError(errorMessage(caught, "Unable to send the verification code."));
       }
@@ -278,7 +310,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
               <div className="form-message form-info">Account access is unavailable until the Supabase URL and publishable key are configured.</div>
             )}
 
-            {mode === "signin" && googleOAuthEnabled && !googleUnavailable && (
+            {(mode === "signin" || mode === "signup") && googleAvailable && (
               <div className="auth-provider-stack">
                 <button type="button" className="auth-google-button" onClick={() => void handleGoogleSignIn()} disabled={busy || !isSupabaseConfigured}>
                   <span className="google-mark" aria-hidden="true">G</span>
@@ -288,21 +320,31 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
               </div>
             )}
 
+            {providerSettingsLoading && isSupabaseConfigured && (
+              <p className="auth-provider-unavailable" role="status">Checking available sign-in methods…</p>
+            )}
+            {!providerSettingsLoading && providerSettingsError && (
+              <p className="auth-provider-unavailable" role="status">{providerSettingsError}</p>
+            )}
+            {(mode === "signin" || mode === "signup") && !providerSettingsLoading && !googleAvailable && !providerSettingsError && (
+              <p className="auth-provider-unavailable" role="status">Google sign-in is not enabled in Supabase yet. Email and password sign-in remain available.</p>
+            )}
+
             {mode === "signin" && (
               <div className="auth-method-switch" role="tablist" aria-label="Sign-in method">
                 <button type="button" role="tab" aria-selected={method === "email"} className={method === "email" ? "is-active" : ""} onClick={() => { setMethod("email"); resetFeedback(); }}>Email &amp; password</button>
                 <button type="button" role="tab" aria-selected={method === "phone"} className={method === "phone" ? "is-active" : ""} onClick={() => { setMethod("phone"); resetFeedback(); }} disabled={phoneUnavailable}>Phone OTP</button>
               </div>
             )}
-            {mode === "signin" && phoneUnavailable && (
-              <p className="auth-provider-unavailable" role="status">Phone sign-in is currently unavailable. Enable Phone in Supabase Authentication and configure an SMS provider before turning on VITE_PHONE_OTP_ENABLED.</p>
+            {mode === "signin" && !providerSettingsLoading && !phoneAvailable && (
+              <p className="auth-provider-unavailable" role="status">Phone OTP is not ready. Enable Phone in Supabase Authentication and configure a supported SMS provider; this screen will detect it automatically.</p>
             )}
 
             {mode === "signin" && method === "phone" ? (
               <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="auth-phone-form">
                 <label className="field-label" htmlFor="thalinest-phone">Mobile number</label>
                 <input id="thalinest-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" disabled={otpSent} required />
-                {phoneUnavailable && <p className="auth-phone-help">SMS OTP is unavailable in the connected Supabase project. Use email sign-in until Phone auth and an SMS provider are enabled.</p>}
+                {phoneUnavailable && <p className="auth-phone-help">{providerSettingsLoading ? "Checking phone verification availability…" : "SMS OTP is unavailable until Phone auth and an SMS provider are enabled in Supabase."}</p>}
                 {otpSent && (
                   <>
                     <label className="field-label" htmlFor="thalinest-otp">6-digit verification code</label>
@@ -317,8 +359,8 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
                   {!busy && <ArrowRight size={16} />}
                 </button>
                 {otpSent && <div className="auth-phone-actions">
-                  <button type="button" onClick={() => { setOtpSent(false); setOtp(""); resetFeedback(); }}>Change number</button>
-                  <button type="button" onClick={() => void sendPhoneOtp()} disabled={busy}>Resend code</button>
+                  <button type="button" onClick={() => { setOtpSent(false); setOtp(""); setResendCooldown(0); resetFeedback(); }}>Change number</button>
+                  <button type="button" onClick={() => void sendPhoneOtp()} disabled={busy || resendCooldown > 0}>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</button>
                 </div>}
               </form>
             ) : mode === "signin" ? (
