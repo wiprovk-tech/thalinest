@@ -691,48 +691,112 @@ function App() {
         </>}
 
         {activeTab === "plan" && <section className="page-section">
-          <div className="page-title-row"><div><span className="eyebrow muted-eyebrow">YOUR HOUSEHOLD MENU</span><h1>Plan your week</h1><p>Build complete meals, one day at a time.</p></div><span className="soft-badge"><CalendarDays size={14} /> 7 days</span></div>
-          <div className="planner-summary"><div><strong>7-day meal plan</strong><span>Mix your favourite regional cuisines.</span></div><button className="button button-primary button-small" onClick={() => notify("Your meal plan is saved in this demo session.")}>Save plan</button></div>
-          <div className="planner-list">{plan.map((day, index) => <article className="planner-day" key={day.day}>
-            <div className="day-label"><strong>{day.day}</strong><span>{day.date}</span></div>
-            <div className="day-meals">{(["breakfast", "lunch", "dinner"] as const).map((slot) => <div className="day-meal" key={slot}>
-              <span className="meal-slot">{slot}</span><strong>{day[slot]}</strong>
-              <button className="icon-button" onClick={() => {
-                const options = recipes.filter((r) => r.mealTypes.includes(slot));
-                if (!options.length) { notify("No matching sample recipes for this meal yet."); return; }
-                setPlan((current) => current.map((item, i) => i === index ? { ...item, [slot]: options[(index + 1) % options.length].name } : item));
-                notify("Meal suggestion updated.");
-              }} aria-label={`Replace ${slot}`}><SlidersHorizontal size={15}/></button>
-            </div>)}</div>
-          </article>)}</div>
-          <div className="inline-note"><ChefHat size={18}/><div><strong>Share with your home cook</strong><span>A simple cook view and shareable menu link will be added in the household module.</span></div></div>
-          <button className="button button-primary full-button" onClick={() => setActiveTab("shop")}>Create grocery list <ArrowRight size={16}/></button>
+          <div className="page-title-row">
+            <div>
+              <span className="eyebrow muted-eyebrow">YOUR HOUSEHOLD MENU</span>
+              <h1>Plan your week</h1>
+              <p>Choose a dish for each meal. Your servings feed the grocery calculator.</p>
+            </div>
+            <span className="soft-badge"><CalendarDays size={14} /> 7 days</span>
+          </div>
+
+          <div className="week-navigation">
+            <button className="icon-button" onClick={() => setPlanWeekStart(addDaysISO(planWeekStart, -7))} aria-label="Previous week"><ChevronDown className="week-previous" size={17}/></button>
+            <strong>{weekRangeLabel}</strong>
+            <button className="icon-button" onClick={() => setPlanWeekStart(addDaysISO(planWeekStart, 7))} aria-label="Next week"><ChevronDown className="week-next" size={17}/></button>
+            <button className="week-today" onClick={() => setPlanWeekStart(getMondayISO())}>This week</button>
+          </div>
+
+          <div className="planner-summary">
+            <div className="planner-summary-copy">
+              <strong>Household servings</strong>
+              <span>Ingredient quantities scale with the servings you set here.</span>
+            </div>
+            <label className="servings-control">
+              <span>People</span>
+              <input type="number" min="1" max="100" value={planServings} onChange={(event) => {
+                const nextServings = Math.min(100, Math.max(1, Number(event.target.value) || 1));
+                setPlanServings(nextServings);
+                const nextAssignments = planAssignments.map((item) => ({ ...item, servings: nextServings }));
+                setPlanAssignments(nextAssignments);
+                if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(nextAssignments));
+              }} />
+            </label>
+            <button className="button button-primary button-small" onClick={() => void saveWeeklyPlan()} disabled={planSaving || planLoading}>
+              {planSaving ? "Saving…" : "Save week"}
+            </button>
+          </div>
+
+          {planError && <p className="form-message form-error" role="alert">{planError}</p>}
+          {planLoading ? (
+            <div className="empty-state planner-loading"><CalendarDays size={24}/><strong>Loading your weekly plan</strong><span>Checking your saved meals.</span></div>
+          ) : (
+            <div className="planner-list">
+              {weekDays.map((day) => (
+                <article className="planner-day" key={day.isoDate}>
+                  <div className="day-label"><strong>{day.day}</strong><span>{day.date}</span></div>
+                  <div className="day-meals">
+                    {(["breakfast", "lunch", "dinner"] as const).map((slot) => {
+                      const assigned = planAssignments.find((item) => item.mealDate === day.isoDate && item.mealSlot === slot);
+                      const options = recipes.filter((recipe) => recipe.mealTypes.includes(slot));
+                      return (
+                        <div className="day-meal" key={slot}>
+                          <span className="meal-slot">{slot}</span>
+                          <select className="meal-select" value={assigned?.recipeId ?? ""} onChange={(event) => updatePlanSlot(day.isoDate, slot, event.target.value)} aria-label={`${day.full} ${slot}`}>
+                            <option value="">Choose a dish…</option>
+                            {options.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
+                          </select>
+                          {assigned && <small className="meal-servings">{assigned.servings} servings</small>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          <div className="inline-note"><ChefHat size={18}/><div><strong>Share with your home cook</strong><span>Household invitations and a separate cook view are the next collaboration step.</span></div></div>
+          <div className="planner-actions">
+            <button className="button button-light" onClick={() => void saveWeeklyPlan()} disabled={planSaving || planLoading}>{planSaving ? "Saving…" : "Save weekly plan"}</button>
+            <button className="button button-primary" onClick={() => void createGroceryList()} disabled={groceryLoading || planLoading}>
+              {groceryLoading ? "Calculating…" : "Calculate grocery list"} <ArrowRight size={16}/>
+            </button>
+          </div>
+          <p className="sheet-footnote">{authUser ? "Your plan is saved to your ThaliNest account when you save or calculate groceries." : "This preview saves on this device. Sign in to sync the plan and grocery list across devices."}</p>
         </section>}
 
         {activeTab === "shop" && <section className="page-section">
-          <div className="page-title-row"><div><span className="eyebrow muted-eyebrow">FROM YOUR MEAL PLAN</span><h1>Grocery basket</h1><p>Review what you need for the week.</p></div><span className="soft-badge"><ShoppingBasket size={14}/> {itemsToBuy} to buy</span></div>
-          <div className="demo-alert"><span className="demo-dot" /> Prototype data · Stock and prices below are examples, not live provider data.</div>
-          <div className="grocery-list">{groceryItems.map((item) => {
-            const checked = checkedGroceries.includes(item.id);
-            return <label className={`grocery-row ${checked ? "grocery-checked" : ""}`} key={item.id}>
-              <input type="checkbox" checked={checked} onChange={() => toggleGrocery(item.id)}/><span className="custom-check"><Check size={13}/></span>
-              <span className="grocery-name"><strong>{item.name}</strong><small>{item.category}</small></span><span className="grocery-qty">{item.quantity}</span>
-            </label>;
-          })}</div>
-          <div className="section-heading platform-heading"><div><span className="eyebrow muted-eyebrow">SHOPPING OPTIONS</span><h2>Compare platforms</h2></div></div>
-          <div className="provider-grid">{[
-            {name:"Blinkit",count:"10 / 12",price:"₹710",tone:"blinkit"},
-            {name:"Zepto",count:"11 / 12",price:"₹690",tone:"zepto"},
-            {name:"BigBasket",count:"9 / 12",price:"₹660",tone:"bigbasket"}
-          ].map((provider) => <button className={`provider-card ${selectedProvider === provider.name ? "provider-selected" : ""}`} key={provider.name} onClick={() => setSelectedProvider(provider.name)}>
-            <span className={`provider-mark ${provider.tone}`}>{provider.name === "BigBasket" ? "bb" : provider.name === "Blinkit" ? "b" : "z"}</span>
-            <strong>{provider.name}</strong><span>{provider.count} found</span><b>{provider.price}</b>
-            {selectedProvider === provider.name && <span className="selected-check"><Check size={12}/></span>}
-          </button>)}</div>
-          <div className="basket-handoff"><div><span className="eyebrow">SELECTED PROVIDER</span><h3>{selectedProvider}</h3><p>Review matched products before continuing.</p></div>
-            <button className="button button-primary full-button" onClick={() => notify(`Direct ${selectedProvider} cart access is not connected. Your selected list is ready for the authorised handoff flow.`)}>Continue to {selectedProvider} <ArrowRight size={16}/></button>
-            <small>ThaliNest does not take payment. External cart handoff will be enabled only through provider-authorised integration.</small>
+          <div className="page-title-row">
+            <div><span className="eyebrow muted-eyebrow">FROM YOUR WEEKLY PLAN</span><h1>Grocery basket</h1><p>Combined quantities, with pantry stock deducted for signed-in accounts.</p></div>
+            <span className="soft-badge"><ShoppingBasket size={14}/> {itemsToBuy} to buy</span>
           </div>
+
+          <div className="demo-alert"><span className="demo-dot" /> Starter recipe quantities are estimates for planning. Review them before relying on them for shopping.</div>
+          {groceryError && <p className="form-message form-error" role="alert">{groceryError}</p>}
+          <div className="grocery-toolbar">
+            <span>{shoppingItems.length ? `${shoppingItems.length} ingredients in this list` : "No grocery list calculated yet"}</span>
+            <button className="button button-primary button-small" onClick={() => void createGroceryList()} disabled={groceryLoading || planLoading || !planAssignments.length}>
+              {groceryLoading ? "Calculating…" : "Recalculate list"}
+            </button>
+          </div>
+
+          {shoppingItems.length ? (
+            <div className="grocery-list">
+              {shoppingItems.map((item) => (
+                <label className={`grocery-row ${item.isPurchased ? "grocery-checked" : ""} ${item.inPantry ? "grocery-in-pantry" : ""}`} key={item.id}>
+                  <input type="checkbox" checked={item.isPurchased} onChange={() => void toggleGroceryItem(item)} />
+                  <span className="custom-check"><Check size={13}/></span>
+                  <span className="grocery-name"><strong>{item.name}</strong><small>{item.category}{item.inPantry ? " · In pantry" : ""}</small></span>
+                  <span className="grocery-qty">{item.inPantry ? "In pantry" : `${formatQuantity(item.quantity)} ${item.unit}`}</span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state"><ShoppingBasket size={28}/><strong>Your grocery list is empty</strong><span>Add dishes to your weekly planner, then calculate the combined ingredients here.</span><button className="button button-primary" onClick={() => setActiveTab("plan")}>Open meal planner</button></div>
+          )}
+
+          <div className="inline-note platform-note"><ShoppingCart size={18}/><div><strong>Live grocery platform prices are not connected</strong><span>ThaliNest currently calculates ingredients and pantry deductions. It does not show invented stock or price comparisons, or add items to external carts.</span></div></div>
         </section>}
 
         {activeTab === "saved" && <section className="page-section">
