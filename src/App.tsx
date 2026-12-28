@@ -136,6 +136,16 @@ function App() {
   }, [pantryItems, authUser]);
 
   useEffect(() => {
+    if (!pantryIngredientOptions.length) return;
+    const found = pantryIngredientOptions.some((item) => (item.id ?? `local:${item.name}`) === pantryIngredientChoice);
+    if (!found) {
+      const first = pantryIngredientOptions[0];
+      setPantryIngredientChoice(first.id ?? `local:${first.name}`);
+      setPantryUnit(first.defaultUnit);
+    }
+  }, [pantryIngredientOptions, pantryIngredientChoice]);
+
+  useEffect(() => {
     if (!supabase) return;
     let active = true;
     void supabase.auth.getSession().then(({ data }) => {
