@@ -939,6 +939,51 @@ function App() {
 
           <div className="demo-alert"><span className="demo-dot" /> Starter recipe quantities are estimates for planning. Review them before relying on them for shopping.</div>
           {groceryError && <p className="form-message form-error" role="alert">{groceryError}</p>}
+          <section className="pantry-panel" aria-labelledby="pantry-title">
+            <div className="pantry-panel-heading">
+              <div><h2 id="pantry-title">Pantry on hand</h2><p>Tell ThaliNest what you already have. Those quantities are deducted from your shopping list.</p></div>
+              <span className="pantry-count">{pantryItems.length} items</span>
+            </div>
+            {pantryError && <p className="form-message form-error" role="alert">{pantryError}</p>}
+            <div className="pantry-entry-row">
+              <label className="pantry-field pantry-ingredient-field">Ingredient
+                <select value={pantryIngredientChoice} onChange={(event) => {
+                  setPantryIngredientChoice(event.target.value);
+                  const option = pantryIngredientOptions.find((item) => (item.id ?? `local:${item.name}`) === event.target.value);
+                  if (option) setPantryUnit(option.defaultUnit);
+                }}>
+                  {pantryIngredientOptions.map((item) => <option key={item.id ?? item.name} value={item.id ?? `local:${item.name}`}>{item.name}</option>)}
+                </select>
+              </label>
+              <label className="pantry-field">Quantity
+                <input type="number" min="0.01" step="0.01" value={pantryQuantity} onChange={(event) => setPantryQuantity(event.target.value)} />
+              </label>
+              <label className="pantry-field">Unit
+                <select value={pantryUnit} onChange={(event) => setPantryUnit(event.target.value)}>
+                  <option value="g">g</option><option value="kg">kg</option>
+                  <option value="ml">ml</option><option value="l">L</option><option value="piece">piece</option>
+                </select>
+              </label>
+              <button className="button button-primary pantry-add-button" onClick={() => void addPantryStock()} disabled={pantrySaving || pantryLoading || !pantryIngredientChoice}>
+                {pantrySaving ? "Adding…" : <><Plus size={15}/> Add</>}
+              </button>
+            </div>
+            {pantryLoading ? (
+              <p className="pantry-empty">Loading pantry stock…</p>
+            ) : pantryItems.length ? (
+              <div className="pantry-stock-list">
+                {pantryItems.map((item) => <div className="pantry-stock-row" key={item.id}>
+                  <span className="pantry-stock-name"><strong>{item.name}</strong><small>{item.category}</small></span>
+                  <strong className="pantry-stock-quantity">{formatQuantity(item.quantity)} {item.unit}</strong>
+                  <button className="icon-button pantry-remove-button" onClick={() => void removePantryStock(item)} aria-label={`Remove ${item.name} from pantry`}><X size={15}/></button>
+                </div>)}
+              </div>
+            ) : (
+              <p className="pantry-empty">Nothing in your pantry yet. Add ingredients you already have at home.</p>
+            )}
+            <p className="pantry-footnote">{authUser ? "Pantry stock is saved to your ThaliNest account." : "Preview mode: pantry stock is saved on this device. Sign in to sync it across devices."} Recalculate your grocery list after changing pantry stock.</p>
+          </section>
+
           <div className="grocery-toolbar">
             <span>{shoppingItems.length ? `${shoppingItems.length} ingredients in this list` : "No grocery list calculated yet"}</span>
             <button className="button button-primary button-small" onClick={() => void createGroceryList()} disabled={groceryLoading || planLoading || !planAssignments.length}>
