@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, LoaderCircle, LogOut, Mail, Phone, UserRound, X } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -6,15 +6,33 @@ import { isSupabaseConfigured, supabase } from "../lib/supabase";
 interface AccountDialogProps {
   open: boolean;
   user: User | null;
+  callbackError?: string;
   onClose: () => void;
 }
 
 type AccountMode = "signin" | "signup";
 type SignInMethod = "phone" | "email";
 
-export default function AccountDialog({ open, user, onClose }: AccountDialogProps) {
+const googleOAuthEnabled = import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === "true";
+const phoneOtpEnabled = import.meta.env.VITE_PHONE_OTP_ENABLED === "true";
+
+function withAuthTimeout<T>(request: Promise<T>, message: string, timeoutMs = 20000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+    request.then(
+      (value) => { window.clearTimeout(timeout); resolve(value); },
+      (caught) => { window.clearTimeout(timeout); reject(caught); },
+    );
+  });
+}
+
+function errorMessage(caught: unknown, fallback: string): string {
+  return caught instanceof Error && caught.message ? caught.message : fallback;
+}
+
+export default function AccountDialog({ open, user, callbackError = "", onClose }: AccountDialogProps) {
   const [mode, setMode] = useState<AccountMode>("signin");
-  const [method, setMethod] = useState<SignInMethod>("phone");
+  const [method, setMethod] = useState<SignInMethod>("email");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,9 +43,25 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  if (!open) return null;
-
   const normalisedPhone = phone.trim().replace(/[^\d+]/g, "");
+
+  useEffect(() => {
+    if (open && callbackError) {
+      setError(callbackError);
+      setMessage("");
+      setBusy(false);
+    }
+  }, [open, callbackError]);
+
+  useEffect(() => {
+    if (!open) {
+      setBusy(false);
+      setError("");
+      setMessage("");
+    }
+  }, [open]);
+
+  if (!open) return null;
 
   function resetFeedback() {
     setError("");
@@ -36,26 +70,45 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
 
   async function handleGoogleSignIn() {
     resetFeedback();
+    if (!googleOAuthEnabled) {
+      setError("Google sign-in is not enabled in this build yet. Enable the Google provider in Supabase Auth first.");
+      return;
+    }
     if (!supabase) {
       setError("Supabase is not configured for this environment yet.");
       return;
     }
+
     setBusy(true);
     try {
       const redirectTo = import.meta.env.VITE_AUTH_REDIRECT_URL || window.location.origin;
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo },
-      });
+      const { data, error: oauthError } = await withAuthTimeout(
+        supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo, skipBrowserRedirect: true },
+        }),
+        "Google sign-in did not respond. Check the connection and try again.",
+      );
       if (oauthError) throw oauthError;
+      if (!data.url) {
+        throw new Error("Supabase did not return a Google sign-in URL. Check the Google provider configuration.");
+      }
+
+      setMessage("Opening Google's secure sign-in page…");
+      window.location.assign(data.url);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to start Google sign-in.");
+      setError(errorMessage(caught, "Unable to start Google sign-in."));
+      setMessage("");
       setBusy(false);
     }
   }
 
   async function sendPhoneOtp() {
     resetFeedback();
+    if (!phoneOtpEnabled) {
+      setError("Mobile OTP is not enabled on the authentication server yet. The SMS provider must be configured in Supabase first.");
+      return;
+    }
     if (!supabase) {
       setError("Supabase is not configured for this environment yet.");
       return;
@@ -64,16 +117,21 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
       setError("Enter a valid number with its country code, for example +91 98765 43210.");
       return;
     }
+
     setBusy(true);
     try {
-      const { error: otpError } = await supabase.auth.signInWithOtp({ phone: normalisedPhone });
+      const { error: otpError } = await withAuthTimeout(
+        supabase.auth.signInWithOtp({ phone: normalisedPhone }),
+        "SMS delivery did not respond. Check the connection and SMS provider settings.",
+      );
       if (otpError) throw otpError;
       setPhone(normalisedPhone);
       setOtpSent(true);
       setOtp("");
-      setMessage("A six-digit code has been sent to " + normalisedPhone + ".");
+      setMessage("A verification code has been requested for " + normalisedPhone + ".");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to send the verification code.");
+      setError(errorMessage(caught, "Unable to send the verification code."));
+      setMessage("");
     } finally {
       setBusy(false);
     }
@@ -95,17 +153,17 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
       setError("Enter the six-digit code sent to your phone.");
       return;
     }
+
     setBusy(true);
     try {
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        phone: normalisedPhone,
-        token: otp.trim(),
-        type: "sms",
-      });
+      const { error: verifyError } = await withAuthTimeout(
+        supabase.auth.verifyOtp({ phone: normalisedPhone, token: otp.trim(), type: "sms" }),
+        "Code verification did not respond. Please try again.",
+      );
       if (verifyError) throw verifyError;
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "That code could not be verified. Try again.");
+      setError(errorMessage(caught, "That code could not be verified. Try again."));
     } finally {
       setBusy(false);
     }
@@ -118,14 +176,18 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
       setError("Supabase is not configured for this environment yet.");
       return;
     }
+
     setBusy(true);
     try {
       if (mode === "signup") {
-        const { data, error: signUpError } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: { data: { display_name: displayName.trim() || null } },
-        });
+        const { data, error: signUpError } = await withAuthTimeout(
+          supabase.auth.signUp({
+            email: email.trim(),
+            password,
+            options: { data: { display_name: displayName.trim() || null } },
+          }),
+          "Account creation did not respond. Please check your connection and try again.",
+        );
         if (signUpError) throw signUpError;
         if (data.session) {
           setMessage("Your account is ready. You're signed in.");
@@ -134,15 +196,16 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
           setMessage("Check your email for the confirmation link, then sign in.");
         }
       } else {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
+        const { error: signInError } = await withAuthTimeout(
+          supabase.auth.signInWithPassword({ email: email.trim(), password }),
+          "Sign-in did not respond. Check your connection and try again.",
+        );
         if (signInError) throw signInError;
         onClose();
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to complete account access.");
+      setError(errorMessage(caught, "Unable to complete account access."));
+      setMessage("");
     } finally {
       setBusy(false);
     }
@@ -153,11 +216,14 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
     setBusy(true);
     setError("");
     try {
-      const { error: signOutError } = await supabase.auth.signOut();
+      const { error: signOutError } = await withAuthTimeout(
+        supabase.auth.signOut(),
+        "Sign-out did not respond. Please try again.",
+      );
       if (signOutError) throw signOutError;
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to sign out.");
+      setError(errorMessage(caught, "Unable to sign out."));
     } finally {
       setBusy(false);
     }
@@ -190,33 +256,32 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
             <p className="account-help">Save your favourite dishes, food preferences and weekly menu across devices.</p>
 
             {!isSupabaseConfigured && (
-              <div className="form-message form-info">
-                Account access becomes available after the Supabase URL and publishable key are configured for this app.
-              </div>
+              <div className="form-message form-info">Account access is unavailable until the Supabase URL and publishable key are configured.</div>
             )}
 
             {mode === "signin" && (
               <div className="auth-provider-stack">
-                <button type="button" className="auth-google-button" onClick={() => void handleGoogleSignIn()} disabled={busy || !isSupabaseConfigured}>
+                <button type="button" className="auth-google-button" onClick={() => void handleGoogleSignIn()} disabled={busy || !isSupabaseConfigured || !googleOAuthEnabled}>
                   <span className="google-mark" aria-hidden="true">G</span>
-                  {busy ? "Connecting…" : "Continue with Google"}
+                  Continue with Google
                 </button>
-                <div className="auth-divider"><span>OR CONTINUE WITH</span></div>
+                {!googleOAuthEnabled && <p className="auth-phone-help">Google sign-in is not enabled yet. Email sign-in is available below.</p>}
+                <div className="auth-divider"><span>OR SIGN IN WITH</span></div>
               </div>
             )}
 
             {mode === "signin" && (
               <div className="auth-method-switch" role="tablist" aria-label="Sign-in method">
-                <button type="button" role="tab" aria-selected={method === "phone"} className={method === "phone" ? "is-active" : ""} onClick={() => { setMethod("phone"); resetFeedback(); }}>Phone OTP</button>
                 <button type="button" role="tab" aria-selected={method === "email"} className={method === "email" ? "is-active" : ""} onClick={() => { setMethod("email"); resetFeedback(); }}>Email &amp; password</button>
+                <button type="button" role="tab" aria-selected={method === "phone"} className={method === "phone" ? "is-active" : ""} onClick={() => { setMethod("phone"); resetFeedback(); }}>Phone OTP</button>
               </div>
             )}
 
-            {method === "phone" && mode === "signin" ? (
+            {mode === "signin" && method === "phone" ? (
               <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="auth-phone-form">
                 <label className="field-label" htmlFor="thalinest-phone">Mobile number</label>
                 <input id="thalinest-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" disabled={otpSent} required />
-                <p className="auth-phone-help">Include your country code. We’ll send a one-time sign-in code by SMS.</p>
+                {!phoneOtpEnabled && <p className="auth-phone-help">SMS OTP is not enabled on the server yet. Use email sign-in until an SMS provider is configured.</p>}
                 {otpSent && (
                   <>
                     <label className="field-label" htmlFor="thalinest-otp">6-digit verification code</label>
@@ -225,7 +290,7 @@ export default function AccountDialog({ open, user, onClose }: AccountDialogProp
                 )}
                 {error && <p className="auth-error-note" role="alert">{error}</p>}
                 {message && <p className="auth-success-note" role="status">{message}</p>}
-                <button className="button button-primary full-button" type="submit" disabled={busy || !isSupabaseConfigured}>
+                <button className="button button-primary full-button" type="submit" disabled={busy || !isSupabaseConfigured || !phoneOtpEnabled}>
                   {busy ? <LoaderCircle className="spin" size={16} /> : null}
                   {otpSent ? "Verify & sign in" : "Send OTP"}
                   {!busy && <ArrowRight size={16} />}
