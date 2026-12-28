@@ -1114,3 +1114,7 @@ button,input,select,textarea { font-family:inherit; }
   .planner-meal-card { grid-template-columns:94px minmax(0,1fr); }
   .planner-meal-image { width:94px; }
 }
+
+
+.account-household-link { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; margin:4px 0 10px; padding:0 12px; border:1px solid #eee0d8; border-radius:10px; background:#fffaf7; color:#8d5148; font-size:12px; font-weight:700; }
+.account-household-link:hover { background:#fff1eb; border-color:#e8c7ba; }
