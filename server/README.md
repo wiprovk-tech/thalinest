@@ -6,7 +6,7 @@ This is the server-side application layer for authenticated API routes and futur
 
 1. Copy .env.example to .env.
 2. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY on the server process.
-3. Start the API with npm run server:dev.
+3. Start the API with npm run server:dev. The script loads the local .env file using Node's built-in environment-file support.
 
 The API listens on port 4000 by default.
 
