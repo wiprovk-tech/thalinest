@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
-  ArrowRight, Bookmark, CalendarDays, Check, ChefHat, ChevronDown, Clock3,
+  ArrowRight, Bookmark, CalendarDays, Check, ChefHat, ChevronDown, Clock3, Compass,
   Heart, Home, MapPin, Plus, Search, ShoppingBasket, ShoppingCart, SlidersHorizontal,
   Sparkles, Utensils, UserRound, X
 } from "lucide-react";
 import { demoRecipes, type Recipe } from "./data/recipes";
 import AccountDialog from "./components/AccountDialog";
+import FoodAtlas from "./components/FoodAtlas";
 import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDayLabel, getMondayISO, mergeDailyMealSuggestions, toLocalISODate, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
-type Tab = "home" | "plan" | "shop" | "saved";
+type Tab = "home" | "explore" | "plan" | "shop" | "saved";
 type Preference = { region: string; state: string; cuisine: string; foodType: string };
 type RegionOption = { id: number; name: string; slug: string; sort_order: number };
 type StateOption = { id: number; name: string; slug: string; region_id: number; sort_order: number };
@@ -864,7 +865,7 @@ function App() {
               <p>Find familiar favourites, plan your meals and make grocery shopping simpler.</p>
               <div className="hero-actions">
                 <button className="button button-primary" onClick={() => setActiveTab("plan")}>Plan my week <ArrowRight size={16} /></button>
-                <button className="button button-light" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Explore dishes</button>
+                <button className="button button-light" onClick={() => setActiveTab("explore")}>Explore dishes</button>
               </div>
             </div>
             <div className="hero-photo">
@@ -899,7 +900,7 @@ function App() {
               <button className="category-card" onClick={() => notify("Fit Life recipes will be added to the recipe catalogue.")}>
                 <img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Fit Life</strong><small>Feel-good food</small></span>
               </button>
-              <button className="category-card" onClick={() => { setPreferences(initialPreferences); setSearch(""); }}>
+              <button className="category-card" onClick={() => { setPreferences(initialPreferences); setSearch(""); setActiveTab("explore"); }}>
                 <img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Explore everything</strong><small>All regional dishes</small></span>
               </button>
             </div>
@@ -908,7 +909,7 @@ function App() {
           <section className="section-block">
             <div className="section-heading"><div><span className="eyebrow muted-eyebrow">DISCOVER INDIA</span><h2>Explore by food region</h2></div></div>
             <div className="region-grid">
-              {regionCards.map((region) => <button className="region-card" key={region.name} onClick={() => { setPreferences((p) => ({ ...p, region: region.name, state: "", cuisine: "" })); notify(`Showing ${region.name} dishes.`); }}>
+              {regionCards.map((region) => <button className="region-card" key={region.name} onClick={() => { setPreferences((p) => ({ ...p, region: region.name, state: "", cuisine: "" })); setActiveTab("explore"); notify(`Showing ${region.name} dishes.`); }}>
                 <img src={region.image} alt="" /><span>{region.name}</span><ArrowRight size={15} />
               </button>)}
             </div>
@@ -916,7 +917,7 @@ function App() {
 
           <section className="section-block">
             <div className="section-heading">
-              <div><span className="eyebrow muted-eyebrow">A GOOD PLACE TO START</span><h2>{preferences.region || preferences.state ? "Picked for your taste" : "Popular home-style dishes"}</h2></div>
+              <div><span className="eyebrow muted-eyebrow">A GOOD PLACE TO START</span><h2>{preferences.region || preferences.state ? "Picked for your taste" : "Published home-style recipes"}</h2></div>
               <button className="text-action" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Filters <SlidersHorizontal size={15} /></button>
             </div>
             <label className="recipe-search">
@@ -930,6 +931,8 @@ function App() {
             </div>
           </section>
         </>}
+
+        {activeTab === "explore" && <FoodAtlas initialRegion={preferences.region} />}
 
         {activeTab === "plan" && <section className="page-section">
           <div className="page-title-row">
@@ -1125,7 +1128,7 @@ function App() {
       </main>
 
       <nav className="bottom-nav" aria-label="Main navigation">
-        {([{id:"home" as const,label:"Home",icon:Home},{id:"plan" as const,label:"Plan",icon:CalendarDays},{id:"shop" as const,label:"Shop",icon:ShoppingCart},{id:"saved" as const,label:"Saved",icon:Bookmark}]).map((item) => {
+        {([{id:"home" as const,label:"Home",icon:Home},{id:"explore" as const,label:"Explore",icon:Compass},{id:"plan" as const,label:"Plan",icon:CalendarDays},{id:"shop" as const,label:"Shop",icon:ShoppingCart},{id:"saved" as const,label:"Saved",icon:Bookmark}]).map((item) => {
           const Icon = item.icon;
           return <button key={item.id} className={activeTab === item.id ? "nav-active" : ""} onClick={() => setActiveTab(item.id)}><Icon size={19}/><span>{item.label}</span></button>;
         })}
