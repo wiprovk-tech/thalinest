@@ -9,7 +9,7 @@ import AccountDialog from "./components/AccountDialog";
 import FoodAtlas from "./components/FoodAtlas";
 import HouseholdPanel from "./components/HouseholdPanel";
 import { demoRecipes, type Recipe } from "./data/recipes";
-import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDayLabel, getMondayISO, mergeDailyMealSuggestions, toLocalISODate, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
+import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDayLabel, getMondayISO, mergeDailyMealSuggestions, selectDailyFeaturedRecipes, toLocalISODate, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "explore" | "plan" | "shop" | "saved" | "household";
@@ -85,6 +85,7 @@ function App() {
   const [regionPreferenceManual, setRegionPreferenceManual] = useState(() => readStorage(manualRegionKey, Boolean(readStorage<Preference>(preferenceKey, initialPreferences).region)));
   const [filterOpen, setFilterOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [showAllRecipes, setShowAllRecipes] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>(() => readStorage(savedKey, []));
   const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>(() => readStorage(shoppingKey, []));
   const [shoppingListId, setShoppingListId] = useState<string | null>(null);
@@ -374,7 +375,7 @@ function App() {
     const client = supabase; if (!client) return;
     let active = true;
     async function loadRecipes() {
-      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).limit(100);
+      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,source_name,source_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").order("name").limit(200).eq("is_published", true).limit(100);
       if (!active || error || !recipeRows?.length) { if (error) console.warn("Unable to load published recipes:", error); return; }
       const recipeIds = recipeRows.map((row) => row.id);
       const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
@@ -403,7 +404,7 @@ function App() {
           return [{ ingredientId: ingredient.id, name: ingredient.name, category: ingredient.category, quantity: item.quantity ?? 0, unit: item.unit }];
         });
         return {
-          id: row.id, name: row.name, description: row.description ?? "", region: row.food_regions?.name ?? "", state: row.states?.name ?? "", cuisine: row.cuisines?.name ?? "",
+          id: row.id, name: row.name, description: row.description ?? "", region: row.food_regions?.name ?? "", state: row.states?.name ?? "", cuisine: row.cuisines?.name ?? "", sourceName: row.source_name ?? "", sourceUrl: row.source_url ?? "",
           foodType: row.food_type === "egg" || row.food_type === "non_vegetarian" ? row.food_type : "vegetarian",
           mealTypes: (row.meal_types ?? []).filter((value): value is Recipe["mealTypes"][number] => validMealTypes.has(value)),
           prepMinutes: row.prep_minutes ?? 0, cookMinutes: row.cook_minutes ?? 0, servings: row.servings ?? 2, imageUrl: row.image_url ?? "", tags: [],
@@ -432,6 +433,7 @@ function App() {
       return matchesSearch && matchesRegion && matchesCuisine && matchesFood;
     });
   }, [recipes, search, preferences]);
+  const featuredRecipes = useMemo(() => selectDailyFeaturedRecipes(filteredRecipes, 6, recommendationDay), [filteredRecipes, recommendationDay]);
   const savedRecipes = recipes.filter((recipe) => savedIds.includes(recipe.id));
   const itemsToBuy = shoppingItems.filter((item) => !item.isPurchased && item.quantity > 0).length;
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, index) => { const isoDate = addDaysISO(planWeekStart, index); return { isoDate, ...formatDayLabel(isoDate) }; }), [planWeekStart]);
@@ -680,9 +682,10 @@ function App() {
           </section>
 
           <section className="section-block">
-            <div className="section-heading"><div><span className="eyebrow muted-eyebrow">A GOOD PLACE TO START</span><h2>{preferences.region ? "Picked for your taste" : "Published home-style recipes"}</h2></div><button className="text-action" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Filters <SlidersHorizontal size={15} /></button></div>
+            <div className="section-heading"><div><span className="eyebrow muted-eyebrow">{filteredRecipes.length} COOKING GUIDES · {new Set(filteredRecipes.map((recipe) => recipe.state).filter(Boolean)).size} STATES</span><h2>{preferences.region ? "Picked for your taste" : "A fresh taste of India"}</h2></div><button className="text-action" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Filters <SlidersHorizontal size={15} /></button></div>
             <label className="recipe-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search dishes, ingredients or cuisines" aria-label="Search dishes, ingredients or cuisines" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={16} /></button>}</label>
-            <div className="recipe-grid">{filteredRecipes.slice(0, 6).map(renderRecipeCard)}{!filteredRecipes.length && <div className="empty-state"><Utensils size={28} /><strong>No dishes found</strong><span>Try clearing one of your filters.</span><button className="button button-primary" onClick={() => setPreferences(initialPreferences)}>Clear filters</button></div>}</div>
+            <div className="recipe-grid">{(showAllRecipes || search.trim() ? filteredRecipes : featuredRecipes).map(renderRecipeCard)}{!filteredRecipes.length && <div className="empty-state"><Utensils size={28} /><strong>No dishes found</strong><span>Try clearing one of your filters.</span><button className="button button-primary" onClick={() => setPreferences(initialPreferences)}>Clear filters</button></div>}</div>
+            {!search.trim() && filteredRecipes.length > 6 && <div className="recipe-catalogue-actions"><button className="text-action" onClick={() => setShowAllRecipes((current) => !current)}>{showAllRecipes ? "Show a fresh daily mix" : `Browse all ${filteredRecipes.length} recipes`} <ArrowRight size={14} /></button></div>}
           </section>
         </>}
 
@@ -782,6 +785,8 @@ function App() {
           <button className="modal-close icon-button" onClick={() => setSelectedRecipe(null)} aria-label="Close"><X size={20}/></button>
           {selectedRecipe.imageUrl && <img className="modal-image" src={selectedRecipe.imageUrl} alt={selectedRecipe.name}/>}
           <div className="modal-body"><span className="eyebrow muted-eyebrow">{selectedRecipe.state} · {selectedRecipe.cuisine}</span><h2>{selectedRecipe.name}</h2><p>{selectedRecipe.description}</p>
+            {(selectedRecipe.sourceName || selectedRecipe.sourceUrl) && <div className="recipe-reference-note"><strong>Regional food reference</strong><span>{selectedRecipe.sourceName || "Regional food reference"}. The reference supports the dish’s regional context; the household quantities and method are a ThaliNest adaptation, not a verified canonical recipe.</span>{selectedRecipe.sourceUrl && <a href={selectedRecipe.sourceUrl} target="_blank" rel="noreferrer">Read the source</a>}</div>}
+            <p className="recipe-editorial-note">Home-style guide · Quantities are starting points. Local cooks may use different ingredients, proportions and methods.</p>
             <div className="recipe-facts"><span><Clock3 size={15}/> {selectedRecipe.prepMinutes + selectedRecipe.cookMinutes} min</span><span><Utensils size={15}/> {selectedRecipe.servings} servings</span></div>
             <h3>Ingredients</h3><ul className="ingredient-list">{selectedRecipe.ingredients.map((ingredient) => <li key={ingredient}>{ingredient}</li>)}</ul>
             <h3>Cooking steps</h3><ol className="steps-list">{selectedRecipe.steps.map((step) => <li key={step}>{step}</li>)}</ol>
