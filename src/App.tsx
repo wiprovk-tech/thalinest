@@ -12,7 +12,7 @@ import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDa
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "explore" | "plan" | "shop" | "saved";
-type Preference = { region: string; state: string; cuisine: string; foodType: string };
+type Preference = { region: string; cuisine: string; foodType: string };
 type RegionOption = { id: number; name: string; slug: string; sort_order: number };
 type StateOption = { id: number; name: string; slug: string; region_id: number; sort_order: number };
 type CuisineOption = { id: number; name: string; slug: string; state_id: number | null; city_id: number | null };
@@ -22,7 +22,18 @@ const savedKey = "thalinest.savedRecipes.v1";
 const shoppingKey = "thalinest.shopping.v1";
 const pantryKey = "thalinest.pantry.v1";
 const planStorageKey = (weekStart: string) => `thalinest.weekPlan.v1.${weekStart}`;
-const initialPreferences: Preference = { region: "", state: "", cuisine: "", foodType: "all" };
+const initialPreferences: Preference = { region: "", cuisine: "", foodType: "all" };
+const locationRegionKey = "thalinest.detectedFoodRegion.v1";
+const manualRegionKey = "thalinest.manualFoodRegion.v1";
+function foodRegionFromCoordinates(latitude: number, longitude: number): string {
+  if (longitude >= 88.4 && latitude >= 20) return "Northeast Indian";
+  if (latitude < 18 || (latitude < 20 && longitude >= 77.5)) return "South Indian";
+  if (latitude >= 25.5 && longitude < 82.5) return "North Indian";
+  if (latitude >= 20 && latitude < 25.5 && longitude >= 74.3 && longitude <= 82.4) return "Central Indian";
+  if (longitude < 75.5 && latitude >= 15 && latitude < 25.5) return "West Indian";
+  if (longitude >= 82.5 && latitude >= 18 && latitude < 29.5) return "East Indian";
+  return latitude >= 24 ? "North Indian" : latitude < 20 ? "South Indian" : "";
+}
 
 const regionCards = [
   { name: "North Indian", image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=700&q=80" },
@@ -77,6 +88,9 @@ function App() {
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [preferences, setPreferences] = useState<Preference>(() => readStorage(preferenceKey, initialPreferences));
   const [draftPreferences, setDraftPreferences] = useState<Preference>(preferences);
+  const [locationRegion, setLocationRegion] = useState(() => readStorage(locationRegionKey, ""));
+  const [locationStatus, setLocationStatus] = useState<"checking" | "ready" | "unavailable">("checking");
+  const [regionPreferenceManual, setRegionPreferenceManual] = useState(() => readStorage(manualRegionKey, Boolean(readStorage<Preference>(preferenceKey, initialPreferences).region)));
   const [filterOpen, setFilterOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [savedIds, setSavedIds] = useState<string[]>(() => readStorage(savedKey, []));
@@ -117,20 +131,36 @@ function App() {
   const regionNames = regionOptions.length ? regionOptions.map((item) => item.name) : regionCards.map((item) => item.name);
   const selectedRegionId = regionOptions.find((item) => item.name === draftPreferences.region)?.id;
   const regionStateOptions = stateOptions.filter((item) => !selectedRegionId || item.region_id === selectedRegionId);
-  const stateNames = stateOptions.length
-    ? regionStateOptions.map((item) => item.name)
-    : ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"];
-  const selectedStateId = stateOptions.find((item) => item.name === draftPreferences.state)?.id;
   const visibleCuisines = cuisineOptions.filter((item) => {
-    if (selectedStateId) return item.state_id === selectedStateId;
-    if (selectedRegionId) return regionStateOptions.some((state) => state.id === item.state_id);
-    return true;
+    if (!selectedRegionId) return true;
+    return item.state_id === null || regionStateOptions.some((stateItem) => stateItem.id === item.state_id);
   });
   const cuisineNames = cuisineOptions.length
     ? visibleCuisines.map((item) => item.name)
     : ["Hyderabadi", "Mysorean", "Mangalorean", "Udupi", "Coorg", "Chettinad", "Kongunadu", "Tamil", "Malabar", "Punjabi", "Awadhi", "Bengali", "Maharashtrian", "Gujarati", "Goan"];
 
   useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
+  useEffect(() => localStorage.setItem(manualRegionKey, JSON.stringify(regionPreferenceManual)), [regionPreferenceManual]);
+
+  useEffect(() => {
+    if (regionPreferenceManual) { setLocationStatus(locationRegion ? "ready" : "unavailable"); return; }
+    const cachedRegion = readStorage(locationRegionKey, "");
+    if (cachedRegion) {
+      setLocationRegion(cachedRegion);
+      setLocationStatus("ready");
+      setPreferences((current) => current.region ? current : { ...current, region: cachedRegion });
+      return;
+    }
+    if (!navigator.geolocation) { setLocationStatus("unavailable"); return; }
+    navigator.geolocation.getCurrentPosition((position) => {
+      const detected = foodRegionFromCoordinates(position.coords.latitude, position.coords.longitude);
+      if (!detected) { setLocationStatus("unavailable"); return; }
+      setLocationRegion(detected);
+      localStorage.setItem(locationRegionKey, detected);
+      setPreferences((current) => current.region ? current : { ...current, region: detected });
+      setLocationStatus("ready");
+    }, () => setLocationStatus("unavailable"), { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 });
+  }, []);
   useEffect(() => {
     if (!authUser) localStorage.setItem(savedKey, JSON.stringify(savedIds));
   }, [savedIds, authUser]);
@@ -310,7 +340,7 @@ function App() {
 
     void loadWeekPlan();
     return () => { active = false; };
-  }, [authUser, planWeekStart, recipes, preferences.region, preferences.state, preferences.cuisine, preferences.foodType, recommendationDay]);
+  }, [authUser, planWeekStart, recipes, preferences.region, preferences.cuisine, preferences.foodType, recommendationDay]);
 
   useEffect(() => {
     if (!supabase || !authUser) {
@@ -323,21 +353,16 @@ function App() {
       try {
         const { data, error } = await supabase!
           .from("user_profiles")
-          .select("preferred_region_ids,preferred_state_ids,preferred_cuisine_ids,food_preference")
+          .select("preferred_region_ids,preferred_cuisine_ids,food_preference")
           .eq("user_id", currentUser.id)
           .maybeSingle();
         if (error) throw error;
         if (data) {
           let region = "";
-          let state = "";
           let cuisine = "";
           if (data.preferred_region_ids.length) {
             const { data: rows } = await supabase!.from("food_regions").select("name").in("id", data.preferred_region_ids);
             region = rows?.[0]?.name ?? "";
-          }
-          if (data.preferred_state_ids.length) {
-            const { data: rows } = await supabase!.from("states").select("name").in("id", data.preferred_state_ids);
-            state = rows?.[0]?.name ?? "";
           }
           if (data.preferred_cuisine_ids.length) {
             const { data: rows } = await supabase!.from("cuisines").select("name").in("id", data.preferred_cuisine_ids);
@@ -345,7 +370,6 @@ function App() {
           }
           if (active) setPreferences({
             region,
-            state,
             cuisine,
             foodType: data.food_preference,
           });
@@ -367,15 +391,10 @@ function App() {
     async function saveProfilePreferences() {
       try {
         const regionIds: number[] = [];
-        const stateIds: number[] = [];
         const cuisineIds: number[] = [];
         if (preferences.region) {
           const { data } = await supabase!.from("food_regions").select("id").eq("name", preferences.region).maybeSingle();
           if (data) regionIds.push(data.id);
-        }
-        if (preferences.state) {
-          const { data } = await supabase!.from("states").select("id").eq("name", preferences.state).maybeSingle();
-          if (data) stateIds.push(data.id);
         }
         if (preferences.cuisine) {
           const { data } = await supabase!.from("cuisines").select("id").eq("name", preferences.cuisine).maybeSingle();
@@ -386,7 +405,7 @@ function App() {
           user_id: currentUser.id,
           display_name: typeof currentUser.user_metadata?.display_name === "string" ? currentUser.user_metadata.display_name : null,
           preferred_region_ids: regionIds,
-          preferred_state_ids: stateIds,
+          preferred_state_ids: [],
           preferred_cuisine_ids: cuisineIds,
           food_preference: preferences.foodType as "all" | "vegetarian" | "egg" | "non_vegetarian",
         }, { onConflict: "user_id" });
@@ -524,10 +543,9 @@ function App() {
     return recipes.filter((recipe) => {
       const matchesSearch = !q || [recipe.name, recipe.state, recipe.cuisine, recipe.description, ...recipe.ingredients].join(" ").toLowerCase().includes(q);
       const matchesRegion = !preferences.region || recipe.region === preferences.region;
-      const matchesState = !preferences.state || recipe.state === preferences.state;
       const matchesCuisine = !preferences.cuisine || recipe.cuisine === preferences.cuisine;
       const matchesFood = preferences.foodType === "all" || recipe.foodType === preferences.foodType;
-      return matchesSearch && matchesRegion && matchesState && matchesCuisine && matchesFood;
+      return matchesSearch && matchesRegion && matchesCuisine && matchesFood;
     });
   }, [recipes, search, preferences]);
 
@@ -563,6 +581,34 @@ function App() {
   }, [activeTab, authUser, mealPlanId]);
 
   function notify(message: string) { setToast(message); }
+
+  function requestLocationBasedRegion(showMessage = true) {
+    setRegionPreferenceManual(false);
+    if (!navigator.geolocation) {
+      setLocationStatus("unavailable");
+      if (showMessage) notify("Location is unavailable on this device. Showing all India instead.");
+      return;
+    }
+    setLocationStatus("checking");
+    navigator.geolocation.getCurrentPosition((position) => {
+      const detected = foodRegionFromCoordinates(position.coords.latitude, position.coords.longitude);
+      if (!detected) {
+        setLocationStatus("unavailable");
+        if (showMessage) notify("We could not identify a nearby food region. Showing all India.");
+        return;
+      }
+      setLocationRegion(detected);
+      localStorage.setItem(locationRegionKey, detected);
+      setPreferences((current) => ({ ...current, region: detected, cuisine: "" }));
+      setDraftPreferences((current) => ({ ...current, region: detected, cuisine: "" }));
+      setLocationStatus("ready");
+      setFilterOpen(false);
+      if (showMessage) notify("Regional food suggestions set to " + detected + ". You can change this any time.");
+    }, () => {
+      setLocationStatus("unavailable");
+      if (showMessage) notify("Location access was unavailable. Showing all India instead.");
+    }, { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 });
+  }
 
   function refreshDailySuggestions() {
     const recommendationDay = `${toLocalISODate(new Date())}|${Date.now()}`;
@@ -850,8 +896,8 @@ function App() {
         <button className="brand" onClick={() => setActiveTab("home")} aria-label="ThaliNest home">
           <span className="brand-mark"><ChefHat size={21} /></span><span>ThaliNest</span>
         </button>
-        <button className="location-pill" onClick={() => notify("Delivery location settings will be available in account preferences.")}>
-          <MapPin size={15} /><span>Set your location</span><ChevronDown size={14} />
+        <button className="location-pill" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>
+          <MapPin size={15} /><span>{locationStatus === "checking" ? "Finding local food" : preferences.region || "All India"}</span><ChevronDown size={14} />
         </button>
         <button className="avatar-button" onClick={() => setAccountOpen(true)} aria-label={authUser ? "Account" : "Sign in"}><UserRound size={19} /></button>
       </header>
@@ -877,11 +923,11 @@ function App() {
           <section className="preference-strip">
             <div className="preference-icon"><Heart size={18} /></div>
             <div className="preference-copy">
-              <strong>{preferences.region || preferences.state || preferences.cuisine ? "Made for your taste" : "Make ThaliNest yours"}</strong>
-              <span>{preferences.region || preferences.state || preferences.cuisine ? "Your saved food preferences" : "Choose your food preferences once. Change them whenever you like."}</span>
+              <strong>{preferences.region || preferences.cuisine ? "Made for your taste" : "Make ThaliNest yours"}</strong>
+              <span>{preferences.region ? "Regional picks for " + preferences.region : "Dishes from across India. We can tailor them to your location."}</span>
               <div className="preference-chips">
-                {[preferences.region, preferences.state, preferences.cuisine, preferences.foodType === "all" ? "" : preferences.foodType.replace("_", " ")].filter(Boolean).length
-                  ? [preferences.region, preferences.state, preferences.cuisine, preferences.foodType === "all" ? "" : preferences.foodType.replace("_", " ")].filter(Boolean).map((item) => <span className="chip" key={item}>{item}</span>)
+                {[preferences.region, preferences.cuisine, preferences.foodType === "all" ? "" : preferences.foodType.replace("_", " ")].filter(Boolean).length
+                  ? [preferences.region, preferences.cuisine, preferences.foodType === "all" ? "" : preferences.foodType.replace("_", " ")].filter(Boolean).map((item) => <span className="chip" key={item}>{item}</span>)
                   : <span className="chip chip-muted">No filters selected</span>}
               </div>
             </div>
@@ -909,7 +955,7 @@ function App() {
           <section className="section-block">
             <div className="section-heading"><div><span className="eyebrow muted-eyebrow">DISCOVER INDIA</span><h2>Explore by food region</h2></div></div>
             <div className="region-grid">
-              {regionCards.map((region) => <button className="region-card" key={region.name} onClick={() => { setPreferences((p) => ({ ...p, region: region.name, state: "", cuisine: "" })); setActiveTab("explore"); notify(`Showing ${region.name} dishes.`); }}>
+              {regionCards.map((region) => <button className="region-card" key={region.name} onClick={() => { setPreferences((p) => ({ ...p, region: region.name, cuisine: "" })); setRegionPreferenceManual(true); setActiveTab("explore"); notify(`Showing ${region.name} dishes.`); }}>
                 <img src={region.image} alt="" /><span>{region.name}</span><ArrowRight size={15} />
               </button>)}
             </div>
@@ -917,7 +963,7 @@ function App() {
 
           <section className="section-block">
             <div className="section-heading">
-              <div><span className="eyebrow muted-eyebrow">A GOOD PLACE TO START</span><h2>{preferences.region || preferences.state ? "Picked for your taste" : "Published home-style recipes"}</h2></div>
+              <div><span className="eyebrow muted-eyebrow">A GOOD PLACE TO START</span><h2>{preferences.region ? "Picked for your taste" : "Published home-style recipes"}</h2></div>
               <button className="text-action" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Filters <SlidersHorizontal size={15} /></button>
             </div>
             <label className="recipe-search">
@@ -996,15 +1042,12 @@ function App() {
                       const options = recipes.filter((recipe) => recipe.mealTypes.includes(slot));
                       const dietaryOptions = options.filter((recipe) => preferences.foodType === "all" || recipe.foodType === preferences.foodType);
                       const regionalOptions = dietaryOptions.filter((recipe) => !preferences.region || recipe.region === preferences.region);
-                      const stateOptionsForSlot = regionalOptions.filter((recipe) => !preferences.state || recipe.state === preferences.state);
-                      const cuisineOptionsForSlot = stateOptionsForSlot.filter((recipe) => !preferences.cuisine || recipe.cuisine === preferences.cuisine);
+                      const cuisineOptionsForSlot = regionalOptions.filter((recipe) => !preferences.cuisine || recipe.cuisine === preferences.cuisine);
                       const recommendedOptions = cuisineOptionsForSlot.length
                         ? cuisineOptionsForSlot
-                        : stateOptionsForSlot.length
-                          ? stateOptionsForSlot
-                          : regionalOptions.length
-                            ? regionalOptions
-                            : dietaryOptions;
+                        : regionalOptions.length
+                          ? regionalOptions
+                          : dietaryOptions;
                       const recommendedIds = new Set(recommendedOptions.map((recipe) => recipe.id));
                       const otherOptions = options.filter((recipe) => !recommendedIds.has(recipe.id));
                       return (
@@ -1138,22 +1181,17 @@ function App() {
         <section className="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title" onClick={(event) => event.stopPropagation()}>
           <div className="sheet-handle"/>
           <div className="sheet-title"><div><span className="eyebrow muted-eyebrow">PERSONALISE DISCOVERY</span><h2 id="filter-title">Food preferences</h2></div><button className="icon-button" onClick={() => setFilterOpen(false)} aria-label="Close"><X size={20}/></button></div>
-          <label className="field-label">Food region<select value={draftPreferences.region} onChange={(e) => setDraftPreferences((p) => ({ ...p, region: e.target.value, state: "", cuisine: "" }))}><option value="">All India</option>{regionNames.map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className="field-label">State<select value={draftPreferences.state} onChange={(e) => {
-            const selectedName = e.target.value;
-            const selected = stateOptions.find((item) => item.name === selectedName);
-            const parentRegion = regionOptions.find((item) => item.id === selected?.region_id);
-            setDraftPreferences((p) => ({ ...p, state: selectedName, region: parentRegion?.name ?? p.region, cuisine: "" }));
-          }}><option value="">Any state</option>{stateNames.map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">Food region<select value={draftPreferences.region} onChange={(e) => setDraftPreferences((p) => ({ ...p, region: e.target.value, cuisine: "" }))}><option value="">All India</option>{regionNames.map((v) => <option key={v}>{v}</option>)}</select></label>
           <label className="field-label">Cuisine<select value={draftPreferences.cuisine} onChange={(e) => {
             const selectedName = e.target.value;
             const selected = cuisineOptions.find((item) => item.name === selectedName);
             const parentState = stateOptions.find((item) => item.id === selected?.state_id);
             const parentRegion = regionOptions.find((item) => item.id === parentState?.region_id);
-            setDraftPreferences((p) => ({ ...p, cuisine: selectedName, state: parentState?.name ?? p.state, region: parentRegion?.name ?? p.region }));
+            setDraftPreferences((p) => ({ ...p, cuisine: selectedName, region: parentRegion?.name ?? p.region }));
           }}><option value="">Any cuisine</option>{cuisineNames.map((v) => <option key={v}>{v}</option>)}</select></label>
           <label className="field-label">Food preference<select value={draftPreferences.foodType} onChange={(e) => setDraftPreferences((p) => ({ ...p, foodType: e.target.value }))}><option value="all">All food types</option><option value="vegetarian">Vegetarian</option><option value="egg">Egg</option><option value="non_vegetarian">Non-vegetarian</option></select></label>
-          <div className="sheet-actions"><button className="button button-light" onClick={() => setDraftPreferences(initialPreferences)}>Clear all</button><button className="button button-primary" onClick={() => { setPreferences(draftPreferences); setFilterOpen(false); notify("Your food preferences have been saved."); }}>Save preferences</button></div>
+          <div className="location-preference-row"><span>{locationStatus === "ready" && locationRegion ? "Device location suggests " + locationRegion + "." : "Use your device location for a regional starting point."}</span><button type="button" className="text-action" onClick={() => requestLocationBasedRegion(true)}>Use my location</button></div>
+          <div className="sheet-actions"><button className="button button-light" onClick={() => { setDraftPreferences(initialPreferences); setPreferences(initialPreferences); setRegionPreferenceManual(true); }}>All India</button><button className="button button-primary" onClick={() => { setPreferences(draftPreferences); setRegionPreferenceManual(true); setFilterOpen(false); notify("Your food preferences have been saved."); }}>Save preferences</button></div>
           <p className="sheet-footnote">Your selections are remembered on this device. You can change them whenever you like.</p>
         </section>
       </div>}
