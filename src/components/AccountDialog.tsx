@@ -30,6 +30,11 @@ function errorMessage(caught: unknown, fallback: string): string {
   return caught instanceof Error && caught.message ? caught.message : fallback;
 }
 
+function isProviderDisabled(caught: unknown): boolean {
+  const message = errorMessage(caught, "").toLowerCase();
+  return message.includes("unsupported provider") || message.includes("provider is not enabled");
+}
+
 export default function AccountDialog({ open, user, callbackError = "", onClose }: AccountDialogProps) {
   const [mode, setMode] = useState<AccountMode>("signin");
   const [method, setMethod] = useState<SignInMethod>("email");
@@ -40,6 +45,8 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [googleUnavailable, setGoogleUnavailable] = useState(!googleOAuthEnabled);
+  const [phoneUnavailable, setPhoneUnavailable] = useState(!phoneOtpEnabled);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -97,7 +104,12 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
       setMessage("Opening Google's secure sign-in page…");
       window.location.assign(data.url);
     } catch (caught) {
-      setError(errorMessage(caught, "Unable to start Google sign-in."));
+      if (isProviderDisabled(caught)) {
+        setGoogleUnavailable(true);
+        setError("Google sign-in is disabled in the connected Supabase project. Use email sign-in, or enable Google under Supabase Authentication → Sign In / Providers.");
+      } else {
+        setError(errorMessage(caught, "Unable to start Google sign-in."));
+      }
       setMessage("");
       setBusy(false);
     }
@@ -130,7 +142,12 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
       setOtp("");
       setMessage("A verification code has been requested for " + normalisedPhone + ".");
     } catch (caught) {
-      setError(errorMessage(caught, "Unable to send the verification code."));
+      if (isProviderDisabled(caught)) {
+        setPhoneUnavailable(true);
+        setError("Phone sign-in is disabled in the connected Supabase project. No SMS was sent. Use email sign-in, or enable Phone and configure an SMS provider in Supabase Authentication.");
+      } else {
+        setError(errorMessage(caught, "Unable to send the verification code."));
+      }
       setMessage("");
     } finally {
       setBusy(false);
@@ -261,11 +278,11 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
 
             {mode === "signin" && (
               <div className="auth-provider-stack">
-                <button type="button" className="auth-google-button" onClick={() => void handleGoogleSignIn()} disabled={busy || !isSupabaseConfigured || !googleOAuthEnabled}>
+                <button type="button" className="auth-google-button" onClick={() => void handleGoogleSignIn()} disabled={busy || !isSupabaseConfigured || googleUnavailable}>
                   <span className="google-mark" aria-hidden="true">G</span>
                   Continue with Google
                 </button>
-                {!googleOAuthEnabled && <p className="auth-phone-help">Google sign-in is not enabled yet. Email sign-in is available below.</p>}
+                {googleUnavailable && <p className="auth-phone-help">Google sign-in is unavailable in this Supabase project. Email sign-in is available below.</p>}
                 <div className="auth-divider"><span>OR SIGN IN WITH</span></div>
               </div>
             )}
@@ -273,7 +290,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
             {mode === "signin" && (
               <div className="auth-method-switch" role="tablist" aria-label="Sign-in method">
                 <button type="button" role="tab" aria-selected={method === "email"} className={method === "email" ? "is-active" : ""} onClick={() => { setMethod("email"); resetFeedback(); }}>Email &amp; password</button>
-                <button type="button" role="tab" aria-selected={method === "phone"} className={method === "phone" ? "is-active" : ""} onClick={() => { setMethod("phone"); resetFeedback(); }}>Phone OTP</button>
+                <button type="button" role="tab" aria-selected={method === "phone"} className={method === "phone" ? "is-active" : ""} onClick={() => { setMethod("phone"); resetFeedback(); }} disabled={phoneUnavailable}>Phone OTP</button>
               </div>
             )}
 
@@ -281,7 +298,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
               <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="auth-phone-form">
                 <label className="field-label" htmlFor="thalinest-phone">Mobile number</label>
                 <input id="thalinest-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" disabled={otpSent} required />
-                {!phoneOtpEnabled && <p className="auth-phone-help">SMS OTP is not enabled on the server yet. Use email sign-in until an SMS provider is configured.</p>}
+                {phoneUnavailable && <p className="auth-phone-help">SMS OTP is unavailable in the connected Supabase project. Use email sign-in until Phone auth and an SMS provider are enabled.</p>}
                 {otpSent && (
                   <>
                     <label className="field-label" htmlFor="thalinest-otp">6-digit verification code</label>
@@ -290,7 +307,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
                 )}
                 {error && <p className="auth-error-note" role="alert">{error}</p>}
                 {message && <p className="auth-success-note" role="status">{message}</p>}
-                <button className="button button-primary full-button" type="submit" disabled={busy || !isSupabaseConfigured || !phoneOtpEnabled}>
+                <button className="button button-primary full-button" type="submit" disabled={busy || !isSupabaseConfigured || phoneUnavailable}>
                   {busy ? <LoaderCircle className="spin" size={16} /> : null}
                   {otpSent ? "Verify & sign in" : "Send OTP"}
                   {!busy && <ArrowRight size={16} />}
