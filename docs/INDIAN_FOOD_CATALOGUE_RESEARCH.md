@@ -123,3 +123,8 @@ A second, migration-only batch adds **18 additional structured home-style guides
 **Important product rule:** the linked sources support dish identity and regional context. ThaliNest’s measured quantities and step sequences in this wave are practical household adaptations, not quotations, certified methods or claims of a single canonical recipe. Each guide is explicitly pending local cook review. Meat, fish, fermented ingredients and vegetarian adaptations are labelled as such; a vegetarian adaptation must not be mistaken for the only traditional form.
 
 The migration is intentionally idempotent by recipe slug and has not been run against production. When approved and deployed through the protected migration process, it is expected to raise the planner catalogue from 36 to 54 guides and add recipe coverage for the 17 states/UTs that had none in the audit. The recipe inventory would then have at least one guide linked to all 36 states/UT records in the database; this is a coverage milestone, not a claim that the catalogue represents the full culinary depth of those places.
+
+
+### How pending guides appear in the app
+
+Both seed waves mark their new guides with the `editorial_review_pending` category. The Home and recipe-detail UI reads that field and shows an explicit **Local cook review pending** label and explanation. `is_published=true` here means the guide is available for transparent in-app discovery; it does not mean that the recipe has been reviewed, certified or is the canonical form for a community. A local cook/editor can validate ingredients, names, method, seasonality and substitutions before removing the pending category.
