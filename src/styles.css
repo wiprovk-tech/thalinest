@@ -665,3 +665,225 @@ h1,h2,h3,.hero h1,.food-atlas-hero h1{font-family:'DM Serif Display',Georgia,ser
 .auth-error-note { padding: 10px 12px; border-radius: 10px; background: #fff0ee; color: #a23e35; font-size: 12px; line-height: 1.5; }
 .auth-success-note { padding: 10px 12px; border-radius: 10px; background: #eff8ec; color: #3d7140; font-size: 12px; line-height: 1.5; }
 @media(max-width:480px) { .account-dialog { max-width: 440px; padding: 20px; } .auth-google-button { min-height: 49px; } }
+
+
+/* Fixed, safe-area-aware application header. The document reserves its height,
+   so page content scrolls underneath instead of colliding with the brand bar. */
+.app-shell {
+  padding-top: calc(68px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) !important;
+}
+.topbar {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: calc(68px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) max(20px,calc((100vw - 1160px)/2)) 0;
+  z-index: 35;
+  isolation: isolate;
+  background: #fff;
+  box-shadow: 0 5px 18px #2e201008;
+}
+@media(max-width:760px) {
+  .app-shell {
+    padding-top: calc(60px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) !important;
+  }
+  .topbar {
+    height: calc(60px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+    padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) 15px 0;
+  }
+}
+
+/* Weekly planner redesign: one clear daily view, a seven-day switcher,
+   visible weekly progress, and large meal rows with real recipe photography. */
+.planner-page { max-width: 930px; }
+.planner-hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 17px;
+  padding: 25px 27px 20px;
+  border: 1px solid #eee2d6;
+  border-radius: 22px;
+  background: linear-gradient(118deg,#fffefa 0%,#fff7f0 56%,#f8e9dd 100%);
+  box-shadow: 0 12px 34px #53351d0a;
+}
+.planner-hero::after {
+  content: "";
+  position: absolute;
+  right: -50px;
+  top: -90px;
+  width: 240px;
+  height: 240px;
+  border: 1px solid #e7cbbc70;
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px #fff5ec50,0 0 0 44px #fff5ec35;
+  pointer-events: none;
+}
+.planner-hero-eyebrow { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.planner-region-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 48%;
+  padding: 7px 10px;
+  border: 1px solid #ead9cb;
+  border-radius: 999px;
+  background: #fffdf9;
+  color: #886f5f;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.planner-region-chip svg { flex-shrink: 0; color: #bb6858; }
+.planner-hero-heading { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 18px; margin: 13px 0 18px; }
+.planner-hero-heading h1 {
+  margin: 0;
+  color: #33271f;
+  font-family: 'DM Serif Display',Georgia,serif;
+  font-size: clamp(34px,5vw,47px);
+  font-weight: 400;
+  line-height: .98;
+  letter-spacing: -.7px;
+}
+.planner-hero-heading h1 em { color: #b85d4d; font-style: normal; }
+.planner-hero-heading p { max-width: 420px; margin: 10px 0 0; color: #806f62; font-size: 13px; line-height: 1.55; }
+.planner-progress-ring {
+  flex: 0 0 104px;
+  width: 104px;
+  height: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e7cdbb;
+  border-radius: 50%;
+  background: #fffaf5;
+  box-shadow: inset 0 0 0 7px #f8eee5,0 5px 18px #79523812;
+  color: #6f5140;
+}
+.planner-progress-ring strong { display: flex; align-items: baseline; gap: 2px; color: #a84f45; font-size: 31px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.planner-progress-ring strong small { color: #b59b88; font-size: 13px; }
+.planner-progress-ring span { margin-top: 5px; color: #8e7b6d; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .45px; }
+.planner-progress-track { position: relative; z-index: 1; height: 7px; overflow: hidden; border-radius: 999px; background: #eadbd0; }
+.planner-progress-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#d16c57,#e79b70); transition: width .25s ease; }
+.planner-hero-footer { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.planner-week-navigation { justify-content: flex-start; gap: 8px; margin: 0; }
+.planner-week-navigation>strong { min-width: 116px; color: #554538; font-size: 12px; }
+.planner-week-navigation .icon-button { width: 32px; height: 32px; border: 1px solid #ead9cb; background: #fffdf9; color: #8e6956; }
+.planner-week-navigation .week-today { padding: 7px 10px; border-radius: 999px; background: #fffdf9; font-size: 10px; }
+.planner-servings { display: inline-flex; align-items: center; gap: 8px; color: #806f62; font-size: 11px; font-weight: 800; }
+.planner-servings input { width: 48px; height: 35px; padding: 0 8px; border: 1px solid #e7d6c9; border-radius: 9px; background: #fffdfa; color: #45352b; font-size: 14px; font-weight: 800; text-align: center; }
+.planner-servings input:focus { outline: none; border-color: #d16c57; box-shadow: 0 0 0 3px #d16c571b; }
+.planner-day-strip {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: 8px;
+  padding: 5px 1px 13px;
+  margin-bottom: 17px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.planner-day-tab {
+  min-width: 0;
+  min-height: 82px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 5px;
+  border: 1px solid #eee3d9;
+  border-radius: 13px;
+  background: #fffdfa;
+  color: #847568;
+  text-align: center;
+  transition: background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.planner-day-tab:hover { border-color: #d7b5a3; transform: translateY(-1px); }
+.planner-day-tab>span { color: #977f6c; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .45px; }
+.planner-day-tab>strong { color: #46362c; font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.planner-day-tab>small { color: #a08d7d; font-size: 9px; white-space: nowrap; }
+.planner-day-tab.is-selected { border-color: #c96f5c; background: linear-gradient(155deg,#c76353,#a9473e); box-shadow: 0 7px 17px #a9473e24; }
+.planner-day-tab.is-selected>span,.planner-day-tab.is-selected>strong,.planner-day-tab.is-selected>small { color: #fff; }
+.planner-day-focus { padding: 0 1px; }
+.planner-focus-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin: 0 0 14px; }
+.planner-focus-heading h2 { margin: 4px 0 3px; color: #35291f; font-family: 'DM Serif Display',Georgia,serif; font-size: 27px; font-weight: 400; line-height: 1.1; }
+.planner-focus-heading p { margin: 0; color: #907e70; font-size: 12px; line-height: 1.45; }
+.planner-reshuffle { display: inline-flex; align-items: center; gap: 7px; min-height: 37px; padding: 0 12px; border: 1px solid #ecdcd0; border-radius: 999px; background: #fffdfa; color: #a55348; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.planner-reshuffle:hover { border-color: #d7aa98; background: #fff6f1; }
+.planner-meal-stack { display: flex; flex-direction: column; gap: 11px; }
+.planner-meal-card {
+  display: grid;
+  grid-template-columns: 148px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 132px;
+  padding: 11px;
+  border: 1px solid #eee3da;
+  border-radius: 17px;
+  background: #fffdfa;
+  box-shadow: 0 6px 20px #4b311b08;
+  transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.planner-meal-card:hover { transform: translateY(-1px); border-color: #dcb9a7; box-shadow: 0 10px 25px #4b311b11; }
+.planner-meal-image { position: relative; display: block; width: 148px; height: 108px; overflow: hidden; border-radius: 12px; background: linear-gradient(135deg,#f8eadd,#eedbca); }
+.planner-meal-image img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.planner-meal-fallback { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%,#fff9ef,#ecd9c7 80%); font-size: 35px; }
+.planner-image-duration { position: absolute; bottom: 7px; left: 7px; display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 999px; background: #fffdf1ed; color: #554438; font-size: 10px; font-weight: 800; box-shadow: 0 2px 8px #20130f20; }
+.planner-meal-details { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.planner-meal-label-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.planner-meal-label { color: #a45e4d; font-size: 10px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }
+.planner-origin { padding: 4px 7px; border-radius: 999px; background: #f3eee8; color: #7e6b5d; font-size: 9px; font-weight: 800; }
+.planner-origin.suggested { background: #fff0e8; color: #ae5b48; }
+.planner-meal-details>strong { max-width: 100%; overflow: hidden; color: #3c2d24; font-family: 'DM Serif Display',Georgia,serif; font-size: 21px; font-weight: 400; line-height: 1.15; text-overflow: ellipsis; }
+.planner-meal-details>small { max-width: 100%; overflow: hidden; color: #8c7a6c; font-size: 11px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.planner-meal-servings { color: #ad9b8b; font-size: 10px; }
+.planner-meal-edit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 88px; min-height: 40px; padding: 0 12px; border: 1px solid #ecd8cc; border-radius: 10px; background: #fff5ef; color: #a95045; font-size: 11px; font-weight: 800; }
+.planner-meal-edit:hover { border-color: #d5a796; background: #ffede5; }
+.planner-bottom-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: 11px; margin: 18px 0 0; }
+.planner-bottom-actions .button { min-height: 48px; font-size: 13px; }
+.planner-sync-note { margin: 11px auto 0; max-width: 560px; }
+@media(max-width:760px) {
+  .planner-hero { padding: 19px 17px 16px; border-radius: 19px; }
+  .planner-hero::after { right: -120px; top: -105px; }
+  .planner-hero-heading { align-items: center; gap: 10px; margin: 13px 0 14px; }
+  .planner-hero-heading h1 { font-size: 36px; }
+  .planner-hero-heading p { max-width: 235px; font-size: 12px; }
+  .planner-progress-ring { flex-basis: 82px; width: 82px; height: 82px; box-shadow: inset 0 0 0 5px #f8eee5,0 4px 13px #79523810; }
+  .planner-progress-ring strong { font-size: 25px; }
+  .planner-progress-ring span { font-size: 8px; }
+  .planner-hero-footer { align-items: center; gap: 8px; }
+  .planner-week-navigation { flex-wrap: nowrap; gap: 5px; }
+  .planner-week-navigation>strong { min-width: 100px; font-size: 11px; }
+  .planner-week-navigation .icon-button { width: 30px; height: 30px; }
+  .planner-week-navigation .week-today { padding: 6px 8px; }
+  .planner-servings { gap: 6px; font-size: 10px; }
+  .planner-servings input { width: 42px; height: 33px; }
+  .planner-day-strip { display: flex; gap: 7px; padding: 4px 1px 12px; margin-right: -14px; }
+  .planner-day-tab { flex: 0 0 76px; min-height: 75px; }
+  .planner-day-tab>strong { font-size: 18px; }
+  .planner-focus-heading { align-items: flex-start; }
+  .planner-focus-heading h2 { font-size: 24px; }
+  .planner-focus-heading p { max-width: 230px; font-size: 11px; }
+  .planner-reshuffle { min-height: 34px; padding: 0 9px; font-size: 10px; }
+  .planner-meal-card { grid-template-columns: 112px minmax(0,1fr); gap: 11px; min-height: 116px; padding: 9px; border-radius: 14px; }
+  .planner-meal-image { grid-column: 1; grid-row: 1 / span 2; width: 112px; height: 100px; }
+  .planner-meal-details { grid-column: 2; grid-row: 1; align-self: end; gap: 4px; }
+  .planner-meal-details>strong { font-size: 17px; }
+  .planner-meal-details>small { font-size: 10px; }
+  .planner-meal-edit { grid-column: 2; grid-row: 2; justify-self: start; min-width: 0; min-height: 33px; padding: 0 10px; font-size: 10px; }
+  .planner-bottom-actions { grid-template-columns: 1fr; gap: 8px; }
+}
+@media(max-width:390px) {
+  .planner-hero-heading h1 { font-size: 32px; }
+  .planner-progress-ring { flex-basis: 74px; width: 74px; height: 74px; }
+  .planner-week-navigation>strong { min-width: 89px; font-size: 10px; }
+  .planner-week-navigation .week-today { font-size: 9px; }
+  .planner-focus-heading { flex-direction: column; gap: 9px; }
+  .planner-meal-card { grid-template-columns: 96px minmax(0,1fr); gap: 9px; }
+  .planner-meal-image { width: 96px; height: 92px; }
+}
