@@ -1,6 +1,14 @@
 export type FoodType = "vegetarian" | "egg" | "non_vegetarian";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
 
+export interface RecipeIngredientAmount {
+  ingredientId?: string;
+  name: string;
+  category: string;
+  quantity: number;
+  unit: string;
+}
+
 export interface Recipe {
   id: string;
   name: string;
@@ -16,6 +24,7 @@ export interface Recipe {
   imageUrl: string;
   tags: string[];
   ingredients: string[];
+  ingredientAmounts?: RecipeIngredientAmount[];
   steps: string[];
 }
 
@@ -28,6 +37,14 @@ export const demoRecipes: Recipe[] = [
     imageUrl: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=900&q=85",
     tags: ["comfort food", "one pot", "regional favourite"],
     ingredients: ["Rice", "Toor dal", "Carrot", "Beans", "Tamarind", "Bisi bele bath powder"],
+    ingredientAmounts: [
+      { name: "Rice", category: "grains", quantity: 200, unit: "g" },
+      { name: "Toor dal", category: "pulses", quantity: 80, unit: "g" },
+      { name: "Carrot", category: "vegetables", quantity: 100, unit: "g" },
+      { name: "Beans", category: "vegetables", quantity: 80, unit: "g" },
+      { name: "Tamarind", category: "spices", quantity: 15, unit: "g" },
+      { name: "Bisi bele bath powder", category: "spices", quantity: 25, unit: "g" }
+    ],
     steps: ["Wash and cook rice and dal until soft.", "Cook vegetables with tamarind and spice powder.", "Combine rice and dal, then simmer until creamy.", "Finish with a tempering and serve hot."]
   },
   {
@@ -38,6 +55,14 @@ export const demoRecipes: Recipe[] = [
     imageUrl: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=900&q=85",
     tags: ["breakfast", "crispy", "popular"],
     ingredients: ["Dosa batter", "Potatoes", "Onion", "Green chilli", "Red chutney", "Curry leaves"],
+    ingredientAmounts: [
+      { name: "Dosa batter", category: "batter", quantity: 400, unit: "g" },
+      { name: "Potatoes", category: "vegetables", quantity: 250, unit: "g" },
+      { name: "Onion", category: "vegetables", quantity: 60, unit: "g" },
+      { name: "Green chilli", category: "vegetables", quantity: 5, unit: "g" },
+      { name: "Red chutney", category: "condiments", quantity: 30, unit: "g" },
+      { name: "Curry leaves", category: "herbs", quantity: 3, unit: "g" }
+    ],
     steps: ["Prepare the potato masala.", "Spread dosa batter thinly on a hot pan.", "Apply red chutney and add potato masala.", "Fold and serve with sambar and chutney."]
   },
   {
@@ -48,6 +73,14 @@ export const demoRecipes: Recipe[] = [
     imageUrl: "https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=900&q=85",
     tags: ["special meal", "rice", "aromatic"],
     ingredients: ["Basmati rice", "Mixed vegetables", "Onion", "Yoghurt", "Mint", "Biryani masala"],
+    ingredientAmounts: [
+      { name: "Basmati rice", category: "grains", quantity: 300, unit: "g" },
+      { name: "Mixed vegetables", category: "vegetables", quantity: 300, unit: "g" },
+      { name: "Onion", category: "vegetables", quantity: 150, unit: "g" },
+      { name: "Yoghurt", category: "dairy", quantity: 100, unit: "g" },
+      { name: "Mint", category: "herbs", quantity: 10, unit: "g" },
+      { name: "Biryani masala", category: "spices", quantity: 20, unit: "g" }
+    ],
     steps: ["Parboil rice with whole spices.", "Prepare the vegetable masala.", "Layer rice, vegetables, herbs and fried onions.", "Seal and cook on low heat until fragrant."]
   },
   {
@@ -57,7 +90,16 @@ export const demoRecipes: Recipe[] = [
     mealTypes: ["breakfast"], prepMinutes: 5, cookMinutes: 25, servings: 3,
     imageUrl: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=900&q=85",
     tags: ["breakfast", "comfort food"],
-    ingredients: ["Rice", "Moong dal", "Black pepper", "Cumin", "Ginger", "Cashews"],
+    ingredients: ["Rice", "Moong dal", "Black pepper", "Cumin", "Ginger", "Cashews", "Ghee"],
+    ingredientAmounts: [
+      { name: "Rice", category: "grains", quantity: 180, unit: "g" },
+      { name: "Moong dal", category: "pulses", quantity: 80, unit: "g" },
+      { name: "Black pepper", category: "spices", quantity: 3, unit: "g" },
+      { name: "Cumin", category: "spices", quantity: 3, unit: "g" },
+      { name: "Ginger", category: "vegetables", quantity: 10, unit: "g" },
+      { name: "Cashews", category: "nuts", quantity: 20, unit: "g" },
+      { name: "Ghee", category: "dairy", quantity: 30, unit: "g" }
+    ],
     steps: ["Roast moong dal lightly.", "Cook rice and dal together until soft.", "Prepare a ghee tempering with pepper, cumin, ginger and cashews.", "Mix and serve warm."]
   },
   {
@@ -67,7 +109,15 @@ export const demoRecipes: Recipe[] = [
     mealTypes: ["lunch", "dinner"], prepMinutes: 20, cookMinutes: 35, servings: 4,
     imageUrl: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=900&q=85",
     tags: ["spicy", "regional classic"],
-    ingredients: ["Chicken", "Onion", "Tomato", "Curry leaves", "Fennel", "Black pepper"],
+    ingredients: ["Chicken", "Onion", "Tomato", "Curry leaves", "Fennel seeds", "Black pepper"],
+    ingredientAmounts: [
+      { name: "Chicken", category: "meat", quantity: 700, unit: "g" },
+      { name: "Onion", category: "vegetables", quantity: 150, unit: "g" },
+      { name: "Tomato", category: "vegetables", quantity: 150, unit: "g" },
+      { name: "Curry leaves", category: "herbs", quantity: 4, unit: "g" },
+      { name: "Fennel seeds", category: "spices", quantity: 6, unit: "g" },
+      { name: "Black pepper", category: "spices", quantity: 5, unit: "g" }
+    ],
     steps: ["Roast and grind the whole spices.", "Sauté onion, tomato and curry leaves.", "Add chicken and the spice mixture.", "Cook until the chicken is tender and the gravy thickens."]
   },
   {
@@ -77,7 +127,15 @@ export const demoRecipes: Recipe[] = [
     mealTypes: ["lunch", "dinner"], prepMinutes: 15, cookMinutes: 45, servings: 4,
     imageUrl: "https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=900&q=85",
     tags: ["protein", "homestyle"],
-    ingredients: ["Chickpeas", "Onion", "Tomato", "Ginger", "Chole masala", "Tea bag (optional)"],
+    ingredients: ["Chickpeas (dry)", "Onion", "Tomato", "Ginger", "Chole masala", "Coriander leaves"],
+    ingredientAmounts: [
+      { name: "Chickpeas (dry)", category: "pulses", quantity: 250, unit: "g" },
+      { name: "Onion", category: "vegetables", quantity: 150, unit: "g" },
+      { name: "Tomato", category: "vegetables", quantity: 150, unit: "g" },
+      { name: "Ginger", category: "vegetables", quantity: 15, unit: "g" },
+      { name: "Chole masala", category: "spices", quantity: 20, unit: "g" },
+      { name: "Coriander leaves", category: "herbs", quantity: 10, unit: "g" }
+    ],
     steps: ["Soak chickpeas and cook until tender.", "Prepare an onion, tomato and spice masala.", "Add chickpeas and simmer to blend flavours.", "Finish with coriander and serve."]
   }
 ];
