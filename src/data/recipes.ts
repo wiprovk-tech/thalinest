@@ -24,6 +24,7 @@ export interface Recipe {
   imageUrl: string;
   sourceName?: string;
   sourceUrl?: string;
+  editorialStatus?: "review_pending";
   tags: string[];
   ingredients: string[];
   ingredientAmounts?: RecipeIngredientAmount[];
