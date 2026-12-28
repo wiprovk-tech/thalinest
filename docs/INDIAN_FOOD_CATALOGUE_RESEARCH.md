@@ -60,3 +60,29 @@ The weekly menu should:
 3. Create recipe-level review states and contributor attribution once local cooks begin reviewing and submitting family methods.
 4. Expand photo coverage using verified, reusable licences.
 5. Add a seasonal calendar only where crop/harvest timing and local seasonality are sourced; do not assume all of India shares one calendar.
+
+
+## 28 December 2026 implementation audit and research update
+
+A live read-only audit of the ThaliNest Supabase catalogue on 28 December 2026 found:
+
+- **36 published, grocery-capable recipe guides** across 19 states and 25 cuisine labels.
+- **170 published Food Atlas references** across 36 states/UTs; all 170 remain tagged `needs_local_review`. They are discovery references, not measured recipes.
+- Recipe coverage is not balanced: 16 South Indian, 7 West Indian, 5 East Indian, 4 North Indian, 3 Northeast Indian and 1 Central Indian guides.
+- Meal-slot overlap counts are 14 breakfast, 23 lunch, 20 dinner and 8 snack records. There are 31 vegetarian and 5 non-vegetarian guides; no egg-specific recipe was present in this audit.
+- All 36 published recipe records had ingredient rows and ordered step rows in the database. The count of steps was typically four per recipe; this is a baseline guide format, not proof of household validation.
+
+The audit explains why the product can still feel narrow despite the Food Atlas: the discovery index is much larger than the cooking-ready library, and recipe coverage remains strongly uneven across regions and states.
+
+### Additional authoritative context
+
+- **NITI Aayog, Divya Bharat — A Window to the Soul of India (published 17 April 2026).** Its state-wise cultural and cuisine chapters describe foods such as Assamese Khar, Masor Tenga, Poita Bhat, Til Pitha and Koldil Bhaji, and explicitly distinguish local and community foodways. [Publication page](https://www.niti.gov.in/node/2250). This is useful for food identity and cultural context; it is not a standardized recipe or ingredient-quantity source.
+- **FSSAI / Ministry of Health and Family Welfare, Eat Right Thalis of India.** The official book has state-specific chapters across North, South, East, North-East and West India. It notes that state-cuisine summaries have district- and city-level variation and that regional thalis should draw on local vegetables and traditional culinary practices. [Official PDF](https://fssai.gov.in/docs/knowledge-hub/books/Eat-Right-India-Thali-English.pdf).
+- **CSIR-CFTRI researchers, Regional Food Diversity of Traditional Indian Cuisines (2012).** The paper maps regional cuisines to major ingredient groups and discusses shared traditions within regions. [Institutional repository record](https://ir.cftri.res.in/12658/).
+
+### Product and editorial decisions
+
+- The meal planner keeps food type as a hard user constraint but now progressively broadens from the selected region/state/cuisine to All India when the preferred pool has no unused recipe for that meal slot. It uses all eligible distinct recipes before repeating one.
+- The Home recipe shelf now rotates a six-recipe daily selection that intentionally spreads across regions, states, cuisines and meal styles. Searching reveals every matching published guide; a separate control expands the full catalogue.
+- Do not mark the 170 discovery records as locally reviewed, or silently turn their ingredient lists into grocery quantities. A recipe needs its own measured ingredients, serving yield, ordered method and traceable source.
+- The next content wave should be chosen by missing-region/state and meal-slot coverage, with additional Northeast, Himalayan, island, tribal, coastal and underrepresented food traditions. Add recipes only as clearly labelled home-style guides until a cook from the relevant tradition has reviewed them.
