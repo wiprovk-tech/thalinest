@@ -57,7 +57,7 @@ GitHub Actions currently validates TypeScript and the web build and builds a deb
 When an official integration is approved:
 
 - Obtain official partner API documentation, production/sandbox credentials, allowed-use terms, rate limits, data-retention rules, and explicit permission for any cart-write operation.
-- Implement each provider behind a Supabase Edge Function or another trusted server-side adapter. The mobile app calls our own endpoint, not a private or undocumented provider endpoint.
+- Implement each provider behind a Supabase Edge Function. The mobile app invokes the Edge Function through the Supabase client; never put private provider credentials in the app or call a private provider endpoint directly.
 - Keep provider keys in Supabase Edge Function secrets. Never use `VITE_` variables for third-party secrets and never commit credentials.
 - Require a valid user session for user-specific requests (`verify_jwt = true` by default), then verify that the user is allowed to access the requested household/list before calling the provider.
 - Validate input, apply timeouts and bounded retries, handle rate limits, and log request IDs/status without logging credentials, tokens, or unnecessary personal data.
