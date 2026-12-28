@@ -26,6 +26,8 @@ export interface Recipe {
   ingredients: string[];
   ingredientAmounts?: RecipeIngredientAmount[];
   steps: string[];
+  sourceName?: string;
+  sourceUrl?: string;
 }
 
 export const demoRecipes: Recipe[] = [
