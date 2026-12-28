@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap');
+500;600;700;800&display=swap');
 :root{font-family:'DM Sans',sans-serif;color:#1c1c1c;background:#f8f8f8;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;--red:#e23744;--ink:#1c1c1c;--muted:#777;--line:#ececec;--soft:#fff5f6;--white:#fff}
 *{box-sizing:border-box}body{margin:0;min-width:320px;background:#f8f8f8}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e2374455;outline-offset:2px}
 .app-shell{min-height:100vh;min-height:100dvh;padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px));padding-bottom:calc(86px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}.topbar{height:68px;padding:0 max(20px,calc((100vw - 1160px)/2));display:flex;align-items:center;gap:18px;background:#fff;border-bottom:1px solid #eee;position:sticky;top:var(--safe-area-inset-top,env(safe-area-inset-top,0px));z-index:20}
@@ -1118,3 +1118,75 @@ button,input,select,textarea { font-family:inherit; }
 
 .account-household-link { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; margin:4px 0 10px; padding:0 12px; border:1px solid #eee0d8; border-radius:10px; background:#fffaf7; color:#8d5148; font-size:12px; font-weight:700; }
 .account-household-link:hover { background:#fff1eb; border-color:#e8c7ba; }
+
+
+/* ThaliNest design system: one local typeface, consistent scale and modal scroll isolation */
+:root {
+  font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-synthesis:none;
+  text-rendering:optimizeLegibility;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  --font-sans:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --text-xs:0.75rem;
+  --text-sm:0.875rem;
+  --text-base:1rem;
+  --text-lg:1.125rem;
+  --text-xl:1.25rem;
+  --text-2xl:1.5rem;
+  --text-3xl:1.875rem;
+  --text-4xl:2.25rem;
+  --leading-tight:1.2;
+  --leading-normal:1.55;
+}
+html,body,#root { min-height:100%; }
+body,button,input,select,textarea { font-family:var(--font-sans)!important; }
+body { font-size:var(--text-base); line-height:var(--leading-normal); }
+h1,h2,h3,h4,p,small,label,button,input,select,textarea,strong,span { font-family:inherit; }
+h1 { font-size:clamp(1.875rem,4vw,2.5rem); line-height:var(--leading-tight); font-weight:800; letter-spacing:-.045em; }
+h2 { font-size:var(--text-2xl); line-height:var(--leading-tight); font-weight:800; letter-spacing:-.035em; }
+h3 { font-size:var(--text-lg); line-height:var(--leading-tight); font-weight:750; }
+p { font-size:var(--text-sm); line-height:var(--leading-normal); }
+button { font-size:var(--text-sm); }
+small,.eyebrow,.muted-eyebrow { font-size:var(--text-xs); }
+.app-shell { font-family:var(--font-sans); }
+.sheet-backdrop {
+  position:fixed; inset:0; z-index:1000; display:flex; align-items:flex-end; justify-content:center;
+  padding:16px 12px max(16px,env(safe-area-inset-bottom,0px));
+  overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+}
+.account-backdrop { z-index:1100; align-items:center; }
+.recipe-backdrop,.meal-picker-backdrop { align-items:center; }
+.account-dialog,.filter-sheet,.recipe-modal,.meal-picker-dialog {
+  max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  touch-action:pan-y; scrollbar-gutter:stable;
+}
+.account-dialog { width:min(100%,520px); }
+.filter-sheet { width:min(100%,620px); }
+.recipe-modal { width:min(100%,760px); }
+.meal-picker-dialog { width:min(100%,900px); }
+.account-dialog,.filter-sheet,.recipe-modal,.meal-picker-dialog { font-family:var(--font-sans)!important; }
+.account-dialog *, .filter-sheet *, .recipe-modal *, .meal-picker-dialog * { font-family:inherit; }
+.planner-page,.planner-page * { font-family:var(--font-sans)!important; }
+.planner-page h1 { font-size:clamp(1.875rem,4vw,2.5rem); font-weight:800; letter-spacing:-.045em; }
+.planner-page h2 { font-size:var(--text-2xl); font-weight:800; letter-spacing:-.035em; }
+.planner-page p { font-size:var(--text-sm); line-height:var(--leading-normal); }
+.planner-meal-details>strong { font-size:var(--text-base); font-weight:800; line-height:1.35; }
+.planner-meal-details>small { font-size:var(--text-xs); line-height:1.45; }
+.planner-meal-label,.planner-origin,.planner-meal-servings { font-size:var(--text-xs); }
+.planner-day-tab span,.planner-day-tab small { font-size:var(--text-xs); }
+.planner-day-tab strong { font-size:var(--text-lg); }
+.planner-focus-heading h2 { font-size:var(--text-2xl); }
+.planner-focus-heading p { font-size:var(--text-sm); }
+.planner-meal-edit,.planner-reshuffle { font-size:var(--text-xs); }
+@media(max-width:640px) {
+  .sheet-backdrop { padding:10px 10px max(10px,env(safe-area-inset-bottom,0px)); }
+  .account-dialog,.filter-sheet,.recipe-modal,.meal-picker-dialog {
+    max-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  }
+  .planner-page h1 { font-size:1.875rem; }
+  .planner-page h2,.planner-focus-heading h2 { font-size:1.375rem; }
+  .planner-meal-details>strong { font-size:.875rem; }
+}
