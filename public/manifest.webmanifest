@@ -1,0 +1,10 @@
+{
+  "name": "ThaliNest — Your kitchen, in sync",
+  "short_name": "ThaliNest",
+  "description": "Discover regional Indian food, plan meals and organise groceries.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8F8F8",
+  "theme_color": "#E23744",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

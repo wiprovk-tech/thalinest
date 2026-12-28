@@ -1,0 +1,5 @@
+# Require review for database schema and deployment workflow changes.
+supabase/migrations/ @wiprovk-tech
+supabase/config.toml @wiprovk-tech
+.github/workflows/database-migration-check.yml @wiprovk-tech
+.github/workflows/database-deploy-production.yml @wiprovk-tech
