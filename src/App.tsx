@@ -1,0 +1,304 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowRight, Bookmark, CalendarDays, Check, ChefHat, ChevronDown, Clock3,
+  Heart, Home, MapPin, Plus, ShoppingBasket, ShoppingCart, SlidersHorizontal,
+  Sparkles, Utensils, UserRound, X
+} from "lucide-react";
+import { demoRecipes, defaultMealPlan, groceryItems, type Recipe } from "./data/recipes";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
+
+type Tab = "home" | "plan" | "shop" | "saved";
+type Preference = { region: string; state: string; cuisine: string; foodType: string };
+const preferenceKey = "thalinest.preferences.v1";
+const savedKey = "thalinest.savedRecipes.v1";
+const groceryKey = "thalinest.groceryChecked.v1";
+const initialPreferences: Preference = { region: "", state: "", cuisine: "", foodType: "all" };
+
+const regionCards = [
+  { name: "North Indian", image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=700&q=80" },
+  { name: "South Indian", image: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=700&q=80" },
+  { name: "West Indian", image: "https://images.unsplash.com/photo-1606491956689-2ea866880c84?auto=format&fit=crop&w=700&q=80" },
+  { name: "East Indian", image: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=700&q=80" }
+];
+
+function readStorage<T>(key: string, fallback: T): T {
+  try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback; }
+  catch { return fallback; }
+}
+
+function App() {
+  const [activeTab, setActiveTab] = useState<Tab>("home");
+  const [preferences, setPreferences] = useState<Preference>(() => readStorage(preferenceKey, initialPreferences));
+  const [draftPreferences, setDraftPreferences] = useState<Preference>(preferences);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [savedIds, setSavedIds] = useState<string[]>(() => readStorage(savedKey, []));
+  const [checkedGroceries, setCheckedGroceries] = useState<string[]>(() => readStorage(groceryKey, []));
+  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [toast, setToast] = useState("");
+  const [plan, setPlan] = useState(defaultMealPlan);
+  const [selectedProvider, setSelectedProvider] = useState("Blinkit");
+  const [recipes, setRecipes] = useState<Recipe[]>(demoRecipes);
+  const [connectedContent, setConnectedContent] = useState(false);
+
+  useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
+  useEffect(() => localStorage.setItem(savedKey, JSON.stringify(savedIds)), [savedIds]);
+  useEffect(() => localStorage.setItem(groceryKey, JSON.stringify(checkedGroceries)), [checkedGroceries]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadRecipes() {
+      if (!supabase) return;
+      const { data, error } = await supabase
+        .from("recipes")
+        .select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)")
+        .eq("is_published", true).limit(40);
+      if (!active || error || !data?.length) return;
+      const mapped: Recipe[] = data.map((row: any) => ({
+        id: row.id, name: row.name, description: row.description ?? "",
+        region: row.food_regions?.name ?? "", state: row.states?.name ?? "",
+        cuisine: row.cuisines?.name ?? "", foodType: row.food_type,
+        mealTypes: row.meal_types ?? [], prepMinutes: row.prep_minutes ?? 0,
+        cookMinutes: row.cook_minutes ?? 0, servings: row.servings ?? 2,
+        imageUrl: row.image_url ?? "", tags: [], ingredients: [], steps: []
+      }));
+      setRecipes(mapped);
+      setConnectedContent(true);
+    }
+    void loadRecipes();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 2800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const filteredRecipes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return recipes.filter((recipe) => {
+      const matchesSearch = !q || [recipe.name, recipe.state, recipe.cuisine, recipe.description].join(" ").toLowerCase().includes(q);
+      const matchesRegion = !preferences.region || recipe.region === preferences.region;
+      const matchesState = !preferences.state || recipe.state === preferences.state;
+      const matchesCuisine = !preferences.cuisine || recipe.cuisine === preferences.cuisine;
+      const matchesFood = preferences.foodType === "all" || recipe.foodType === preferences.foodType;
+      return matchesSearch && matchesRegion && matchesState && matchesCuisine && matchesFood;
+    });
+  }, [recipes, search, preferences]);
+
+  const savedRecipes = recipes.filter((recipe) => savedIds.includes(recipe.id));
+  const itemsToBuy = groceryItems.length - checkedGroceries.length;
+
+  function notify(message: string) { setToast(message); }
+  function toggleSaved(id: string) {
+    setSavedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+  function toggleGrocery(id: string) {
+    setCheckedGroceries((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+  function addToPlan(recipe: Recipe) {
+    setPlan((current) => current.map((day, index) => index === 0 ? { ...day, lunch: recipe.name } : day));
+    setSelectedRecipe(null); setActiveTab("plan"); notify(`${recipe.name} added to today's lunch.`);
+  }
+
+  function renderRecipeCard(recipe: Recipe) {
+    const saved = savedIds.includes(recipe.id);
+    return (
+      <article className="recipe-card" key={recipe.id}>
+        <button className="recipe-image-button" onClick={() => setSelectedRecipe(recipe)} aria-label={`View ${recipe.name}`}>
+          {recipe.imageUrl && <img src={recipe.imageUrl} alt={recipe.name} loading="lazy" />}
+          <span className="image-time"><Clock3 size={13} /> {recipe.prepMinutes + recipe.cookMinutes} min</span>
+        </button>
+        <div className="recipe-card-body">
+          <div className="recipe-card-heading">
+            <button className="recipe-name" onClick={() => setSelectedRecipe(recipe)}>{recipe.name}</button>
+            <button className={`icon-button save-button ${saved ? "is-saved" : ""}`} onClick={() => toggleSaved(recipe.id)} aria-label={saved ? "Remove saved recipe" : "Save recipe"}>
+              <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
+            </button>
+          </div>
+          <p className="recipe-meta">{[recipe.cuisine || recipe.state || recipe.region, recipe.foodType.replace("_", " "), recipe.mealTypes[0]].filter(Boolean).join(" · ")}</p>
+          <p className="recipe-description">{recipe.description}</p>
+          <button className="text-action" onClick={() => setSelectedRecipe(recipe)}>View recipe <ArrowRight size={14} /></button>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <button className="brand" onClick={() => setActiveTab("home")} aria-label="ThaliNest home">
+          <span className="brand-mark"><ChefHat size={21} /></span><span>ThaliNest</span>
+        </button>
+        <button className="location-pill" onClick={() => notify("Delivery location settings will be available in account preferences.")}>
+          <MapPin size={15} /><span>Set your location</span><ChevronDown size={14} />
+        </button>
+        <button className="avatar-button" onClick={() => notify("Profile and saved preferences will be added in the account module.")} aria-label="Profile"><UserRound size={19} /></button>
+      </header>
+
+      <main className="main-content">
+        {activeTab === "home" && <>
+          <section className="hero">
+            <div className="hero-copy">
+              <span className="eyebrow">YOUR KITCHEN, IN SYNC</span>
+              <h1>Make room for<br /><em>good food.</em></h1>
+              <p>Find familiar favourites, plan your meals and make grocery shopping simpler.</p>
+              <div className="hero-actions">
+                <button className="button button-primary" onClick={() => setActiveTab("plan")}>Plan my week <ArrowRight size={16} /></button>
+                <button className="button button-light" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Explore dishes</button>
+              </div>
+            </div>
+            <div className="hero-photo">
+              <img src="https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=1100&q=85" alt="Indian home-style thali" />
+              <span className="hero-photo-label"><Sparkles size={14} /> Made for home</span>
+            </div>
+          </section>
+
+          <section className="preference-strip">
+            <div className="preference-icon"><Heart size={18} /></div>
+            <div className="preference-copy">
+              <strong>{preferences.region || preferences.state || preferences.cuisine ? "Made for your taste" : "Make ThaliNest yours"}</strong>
+              <span>{preferences.region || preferences.state || preferences.cuisine ? "Your saved food preferences" : "Choose your food preferences once. Change them whenever you like."}</span>
+              <div className="preference-chips">
+                {[preferences.region, preferences.state, preferences.cuisine, preferences.foodType === "all" ? "" : preferences.foodType.replace("_", " ")].filter(Boolean).length
+                  ? [preferences.region, preferences.state, preferences.cuisine, preferences.foodType === "all" ? "" : preferences.foodType.replace("_", " ")].filter(Boolean).map((item) => <span className="chip" key={item}>{item}</span>)
+                  : <span className="chip chip-muted">No filters selected</span>}
+              </div>
+            </div>
+            <button className="change-link" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Change <ArrowRight size={14} /></button>
+          </section>
+
+          <section className="section-block">
+            <div className="section-heading"><div><span className="eyebrow muted-eyebrow">START WITH A MOOD</span><h2>What are you in the mood for?</h2></div></div>
+            <div className="category-grid">
+              <button className="category-card" onClick={() => notify("Daily meal suggestions selected.")}>
+                <img src="https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Daily meals</strong><small>Everyday favourites</small></span>
+              </button>
+              <button className="category-card" onClick={() => notify("Festival and occasion discovery will be available in the next content module.")}>
+                <img src="https://images.unsplash.com/photo-1603905179139-9f5b8a1c4d8a?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Special occasions</strong><small>Festivals & celebrations</small></span>
+              </button>
+              <button className="category-card" onClick={() => notify("Fit Life recipes will be added to the recipe catalogue.")}>
+                <img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Fit Life</strong><small>Feel-good food</small></span>
+              </button>
+              <button className="category-card" onClick={() => { setPreferences(initialPreferences); setSearch(""); }}>
+                <img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Explore everything</strong><small>All regional dishes</small></span>
+              </button>
+            </div>
+          </section>
+
+          <section className="section-block">
+            <div className="section-heading"><div><span className="eyebrow muted-eyebrow">DISCOVER INDIA</span><h2>Explore by food region</h2></div></div>
+            <div className="region-grid">
+              {regionCards.map((region) => <button className="region-card" key={region.name} onClick={() => { setPreferences((p) => ({ ...p, region: region.name, state: "", cuisine: "" })); notify(`Showing ${region.name} dishes.`); }}>
+                <img src={region.image} alt="" /><span>{region.name}</span><ArrowRight size={15} />
+              </button>)}
+            </div>
+          </section>
+
+          <section className="section-block">
+            <div className="section-heading">
+              <div><span className="eyebrow muted-eyebrow">A GOOD PLACE TO START</span><h2>{preferences.region || preferences.state ? "Picked for your taste" : "Popular home-style dishes"}</h2></div>
+              <button className="text-action" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Filters <SlidersHorizontal size={15} /></button>
+            </div>
+            <div className="recipe-grid">
+              {filteredRecipes.slice(0, 6).map(renderRecipeCard)}
+              {!filteredRecipes.length && <div className="empty-state"><Utensils size={28} /><strong>No dishes found</strong><span>Try clearing one of your filters.</span><button className="button button-primary" onClick={() => setPreferences(initialPreferences)}>Clear filters</button></div>}
+            </div>
+          </section>
+        </>}
+
+        {activeTab === "plan" && <section className="page-section">
+          <div className="page-title-row"><div><span className="eyebrow muted-eyebrow">YOUR HOUSEHOLD MENU</span><h1>Plan your week</h1><p>Build complete meals, one day at a time.</p></div><span className="soft-badge"><CalendarDays size={14} /> 7 days</span></div>
+          <div className="planner-summary"><div><strong>7-day meal plan</strong><span>Mix your favourite regional cuisines.</span></div><button className="button button-primary button-small" onClick={() => notify("Your meal plan is saved in this demo session.")}>Save plan</button></div>
+          <div className="planner-list">{plan.map((day, index) => <article className="planner-day" key={day.day}>
+            <div className="day-label"><strong>{day.day}</strong><span>{day.date}</span></div>
+            <div className="day-meals">{(["breakfast", "lunch", "dinner"] as const).map((slot) => <div className="day-meal" key={slot}>
+              <span className="meal-slot">{slot}</span><strong>{day[slot]}</strong>
+              <button className="icon-button" onClick={() => {
+                const options = recipes.filter((r) => r.mealTypes.includes(slot));
+                if (!options.length) { notify("No matching sample recipes for this meal yet."); return; }
+                setPlan((current) => current.map((item, i) => i === index ? { ...item, [slot]: options[(index + 1) % options.length].name } : item));
+                notify("Meal suggestion updated.");
+              }} aria-label={`Replace ${slot}`}><SlidersHorizontal size={15}/></button>
+            </div>)}</div>
+          </article>)}</div>
+          <div className="inline-note"><ChefHat size={18}/><div><strong>Share with your home cook</strong><span>A simple cook view and shareable menu link will be added in the household module.</span></div></div>
+          <button className="button button-primary full-button" onClick={() => setActiveTab("shop")}>Create grocery list <ArrowRight size={16}/></button>
+        </section>}
+
+        {activeTab === "shop" && <section className="page-section">
+          <div className="page-title-row"><div><span className="eyebrow muted-eyebrow">FROM YOUR MEAL PLAN</span><h1>Grocery basket</h1><p>Review what you need for the week.</p></div><span className="soft-badge"><ShoppingBasket size={14}/> {itemsToBuy} to buy</span></div>
+          <div className="demo-alert"><span className="demo-dot" /> Prototype data · Stock and prices below are examples, not live provider data.</div>
+          <div className="grocery-list">{groceryItems.map((item) => {
+            const checked = checkedGroceries.includes(item.id);
+            return <label className={`grocery-row ${checked ? "grocery-checked" : ""}`} key={item.id}>
+              <input type="checkbox" checked={checked} onChange={() => toggleGrocery(item.id)}/><span className="custom-check"><Check size={13}/></span>
+              <span className="grocery-name"><strong>{item.name}</strong><small>{item.category}</small></span><span className="grocery-qty">{item.quantity}</span>
+            </label>;
+          })}</div>
+          <div className="section-heading platform-heading"><div><span className="eyebrow muted-eyebrow">SHOPPING OPTIONS</span><h2>Compare platforms</h2></div></div>
+          <div className="provider-grid">{[
+            {name:"Blinkit",count:"10 / 12",price:"₹710",tone:"blinkit"},
+            {name:"Zepto",count:"11 / 12",price:"₹690",tone:"zepto"},
+            {name:"BigBasket",count:"9 / 12",price:"₹660",tone:"bigbasket"}
+          ].map((provider) => <button className={`provider-card ${selectedProvider === provider.name ? "provider-selected" : ""}`} key={provider.name} onClick={() => setSelectedProvider(provider.name)}>
+            <span className={`provider-mark ${provider.tone}`}>{provider.name === "BigBasket" ? "bb" : provider.name === "Blinkit" ? "b" : "z"}</span>
+            <strong>{provider.name}</strong><span>{provider.count} found</span><b>{provider.price}</b>
+            {selectedProvider === provider.name && <span className="selected-check"><Check size={12}/></span>}
+          </button>)}</div>
+          <div className="basket-handoff"><div><span className="eyebrow">SELECTED PROVIDER</span><h3>{selectedProvider}</h3><p>Review matched products before continuing.</p></div>
+            <button className="button button-primary full-button" onClick={() => notify(`Direct ${selectedProvider} cart access is not connected. Your selected list is ready for the authorised handoff flow.`)}>Continue to {selectedProvider} <ArrowRight size={16}/></button>
+            <small>ThaliNest does not take payment. External cart handoff will be enabled only through provider-authorised integration.</small>
+          </div>
+        </section>}
+
+        {activeTab === "saved" && <section className="page-section">
+          <div className="page-title-row"><div><span className="eyebrow muted-eyebrow">YOUR COLLECTION</span><h1>Saved dishes</h1><p>Your favourite recipes in one place.</p></div><span className="soft-badge"><Bookmark size={14}/> {savedRecipes.length} saved</span></div>
+          <div className="recipe-grid">{savedRecipes.map(renderRecipeCard)}
+            {!savedRecipes.length && <div className="empty-state"><Heart size={28}/><strong>No saved dishes yet</strong><span>Tap the bookmark on any recipe to keep it here.</span><button className="button button-primary" onClick={() => setActiveTab("home")}>Explore recipes</button></div>}
+          </div>
+        </section>}
+      </main>
+
+      <nav className="bottom-nav" aria-label="Main navigation">
+        {([{id:"home" as const,label:"Home",icon:Home},{id:"plan" as const,label:"Plan",icon:CalendarDays},{id:"shop" as const,label:"Shop",icon:ShoppingCart},{id:"saved" as const,label:"Saved",icon:Bookmark}]).map((item) => {
+          const Icon = item.icon;
+          return <button key={item.id} className={activeTab === item.id ? "nav-active" : ""} onClick={() => setActiveTab(item.id)}><Icon size={19}/><span>{item.label}</span></button>;
+        })}
+      </nav>
+
+      {filterOpen && <div className="sheet-backdrop" role="presentation" onClick={() => setFilterOpen(false)}>
+        <section className="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title" onClick={(event) => event.stopPropagation()}>
+          <div className="sheet-handle"/>
+          <div className="sheet-title"><div><span className="eyebrow muted-eyebrow">PERSONALISE DISCOVERY</span><h2 id="filter-title">Food preferences</h2></div><button className="icon-button" onClick={() => setFilterOpen(false)} aria-label="Close"><X size={20}/></button></div>
+          <label className="field-label">Food region<select value={draftPreferences.region} onChange={(e) => setDraftPreferences((p) => ({ ...p, region: e.target.value, state: "", cuisine: "" }))}><option value="">All India</option>{["North Indian","South Indian","East Indian","West Indian","Central Indian","Northeast Indian"].map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">State<select value={draftPreferences.state} onChange={(e) => setDraftPreferences((p) => ({ ...p, state: e.target.value, cuisine: "" }))}><option value="">Any state</option>{["Karnataka","Tamil Nadu","Telangana","Andhra Pradesh","Kerala","Maharashtra","Punjab","Gujarat","Rajasthan","West Bengal","Uttar Pradesh"].map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">Cuisine<select value={draftPreferences.cuisine} onChange={(e) => setDraftPreferences((p) => ({ ...p, cuisine: e.target.value }))}><option value="">Any cuisine</option>{["Hyderabadi","Mysorean","Mangalorean","Udupi","Coorg","Chettinad","Malabar","Punjabi","Awadhi","Bengali","Maharashtrian","Gujarati"].map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">Food preference<select value={draftPreferences.foodType} onChange={(e) => setDraftPreferences((p) => ({ ...p, foodType: e.target.value }))}><option value="all">All food types</option><option value="vegetarian">Vegetarian</option><option value="egg">Egg</option><option value="non_vegetarian">Non-vegetarian</option></select></label>
+          <div className="sheet-actions"><button className="button button-light" onClick={() => setDraftPreferences(initialPreferences)}>Clear all</button><button className="button button-primary" onClick={() => { setPreferences(draftPreferences); setFilterOpen(false); notify("Your food preferences have been saved."); }}>Save preferences</button></div>
+          <p className="sheet-footnote">Your selections are remembered on this device. You can change them whenever you like.</p>
+        </section>
+      </div>}
+
+      {selectedRecipe && <div className="sheet-backdrop recipe-backdrop" role="presentation" onClick={() => setSelectedRecipe(null)}>
+        <section className="recipe-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+          <button className="modal-close icon-button" onClick={() => setSelectedRecipe(null)} aria-label="Close"><X size={20}/></button>
+          {selectedRecipe.imageUrl && <img className="modal-image" src={selectedRecipe.imageUrl} alt={selectedRecipe.name}/>}
+          <div className="modal-body"><span className="eyebrow muted-eyebrow">{selectedRecipe.state} · {selectedRecipe.cuisine}</span><h2>{selectedRecipe.name}</h2><p>{selectedRecipe.description}</p>
+            <div className="recipe-facts"><span><Clock3 size={15}/> {selectedRecipe.prepMinutes + selectedRecipe.cookMinutes} min</span><span><Utensils size={15}/> {selectedRecipe.servings} servings</span></div>
+            <h3>Ingredients</h3><ul className="ingredient-list">{selectedRecipe.ingredients.map((ingredient) => <li key={ingredient}>{ingredient}</li>)}</ul>
+            <h3>Cooking steps</h3><ol className="steps-list">{selectedRecipe.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+            <button className="button button-primary full-button" onClick={() => addToPlan(selectedRecipe)}>Add to today's plan <Plus size={16}/></button>
+          </div>
+        </section>
+      </div>}
+
+      {toast && <div className="toast" role="status">{toast}</div>}
+      {!isSupabaseConfigured && <div className="connection-note">Preview mode · Connect Supabase to load published recipes.</div>}
+      {isSupabaseConfigured && !connectedContent && <div className="connection-note">Connected to Supabase · Showing starter recipes until published content is added.</div>}
+    </div>
+  );
+}
+
+export default App;

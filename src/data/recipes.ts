@@ -1,0 +1,104 @@
+export type FoodType = "vegetarian" | "egg" | "non_vegetarian";
+export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+
+export interface Recipe {
+  id: string;
+  name: string;
+  description: string;
+  region: string;
+  state: string;
+  cuisine: string;
+  foodType: FoodType;
+  mealTypes: MealType[];
+  prepMinutes: number;
+  cookMinutes: number;
+  servings: number;
+  imageUrl: string;
+  tags: string[];
+  ingredients: string[];
+  steps: string[];
+}
+
+export const demoRecipes: Recipe[] = [
+  {
+    id: "bisi-bele-bath", name: "Bisi Bele Bath",
+    description: "A comforting Karnataka rice, lentil and vegetable dish with a fragrant spice blend.",
+    region: "South Indian", state: "Karnataka", cuisine: "Karnataka", foodType: "vegetarian",
+    mealTypes: ["lunch"], prepMinutes: 15, cookMinutes: 35, servings: 4,
+    imageUrl: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=900&q=85",
+    tags: ["comfort food", "one pot", "regional favourite"],
+    ingredients: ["Rice", "Toor dal", "Carrot", "Beans", "Tamarind", "Bisi bele bath powder"],
+    steps: ["Wash and cook rice and dal until soft.", "Cook vegetables with tamarind and spice powder.", "Combine rice and dal, then simmer until creamy.", "Finish with a tempering and serve hot."]
+  },
+  {
+    id: "mysore-masala-dosa", name: "Mysore Masala Dosa",
+    description: "Crisp dosa with a gently spiced potato filling and red chutney.",
+    region: "South Indian", state: "Karnataka", cuisine: "Mysorean", foodType: "vegetarian",
+    mealTypes: ["breakfast"], prepMinutes: 10, cookMinutes: 20, servings: 2,
+    imageUrl: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=900&q=85",
+    tags: ["breakfast", "crispy", "popular"],
+    ingredients: ["Dosa batter", "Potatoes", "Onion", "Green chilli", "Red chutney", "Curry leaves"],
+    steps: ["Prepare the potato masala.", "Spread dosa batter thinly on a hot pan.", "Apply red chutney and add potato masala.", "Fold and serve with sambar and chutney."]
+  },
+  {
+    id: "hyderabadi-veg-biryani", name: "Hyderabadi Veg Dum Biryani",
+    description: "Layered fragrant rice, vegetables, herbs and warming whole spices.",
+    region: "South Indian", state: "Telangana", cuisine: "Hyderabadi", foodType: "vegetarian",
+    mealTypes: ["lunch", "dinner"], prepMinutes: 25, cookMinutes: 40, servings: 4,
+    imageUrl: "https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=900&q=85",
+    tags: ["special meal", "rice", "aromatic"],
+    ingredients: ["Basmati rice", "Mixed vegetables", "Onion", "Yoghurt", "Mint", "Biryani masala"],
+    steps: ["Parboil rice with whole spices.", "Prepare the vegetable masala.", "Layer rice, vegetables, herbs and fried onions.", "Seal and cook on low heat until fragrant."]
+  },
+  {
+    id: "ven-pongal", name: "Ven Pongal",
+    description: "Soft rice and moong dal seasoned with pepper, cumin, ginger and cashews.",
+    region: "South Indian", state: "Tamil Nadu", cuisine: "Tamil", foodType: "vegetarian",
+    mealTypes: ["breakfast"], prepMinutes: 5, cookMinutes: 25, servings: 3,
+    imageUrl: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=900&q=85",
+    tags: ["breakfast", "comfort food"],
+    ingredients: ["Rice", "Moong dal", "Black pepper", "Cumin", "Ginger", "Cashews"],
+    steps: ["Roast moong dal lightly.", "Cook rice and dal together until soft.", "Prepare a ghee tempering with pepper, cumin, ginger and cashews.", "Mix and serve warm."]
+  },
+  {
+    id: "chettinad-chicken", name: "Chettinad Chicken",
+    description: "A bold Tamil Nadu chicken curry with roasted spices and curry leaves.",
+    region: "South Indian", state: "Tamil Nadu", cuisine: "Chettinad", foodType: "non_vegetarian",
+    mealTypes: ["lunch", "dinner"], prepMinutes: 20, cookMinutes: 35, servings: 4,
+    imageUrl: "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=900&q=85",
+    tags: ["spicy", "regional classic"],
+    ingredients: ["Chicken", "Onion", "Tomato", "Curry leaves", "Fennel", "Black pepper"],
+    steps: ["Roast and grind the whole spices.", "Sauté onion, tomato and curry leaves.", "Add chicken and the spice mixture.", "Cook until the chicken is tender and the gravy thickens."]
+  },
+  {
+    id: "punjabi-chole", name: "Punjabi Chole",
+    description: "Slow-simmered chickpeas in a tangy, deeply spiced North Indian gravy.",
+    region: "North Indian", state: "Punjab", cuisine: "Punjabi", foodType: "vegetarian",
+    mealTypes: ["lunch", "dinner"], prepMinutes: 15, cookMinutes: 45, servings: 4,
+    imageUrl: "https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=900&q=85",
+    tags: ["protein", "homestyle"],
+    ingredients: ["Chickpeas", "Onion", "Tomato", "Ginger", "Chole masala", "Tea bag (optional)"],
+    steps: ["Soak chickpeas and cook until tender.", "Prepare an onion, tomato and spice masala.", "Add chickpeas and simmer to blend flavours.", "Finish with coriander and serve."]
+  }
+];
+
+export const defaultMealPlan = [
+  { day: "Mon", date: "Today", breakfast: "Mysore Masala Dosa", lunch: "Bisi Bele Bath", dinner: "Vegetable Khichdi" },
+  { day: "Tue", date: "Tomorrow", breakfast: "Ven Pongal", lunch: "Hyderabadi Veg Biryani", dinner: "Chapati & Dal" },
+  { day: "Wed", date: "Wed", breakfast: "Poha", lunch: "Punjabi Chole", dinner: "Dosa & Chutney" },
+  { day: "Thu", date: "Thu", breakfast: "Idli & Sambar", lunch: "Rice & Sambar", dinner: "Paneer Curry" },
+  { day: "Fri", date: "Fri", breakfast: "Upma", lunch: "Chettinad Chicken", dinner: "Curd Rice" },
+  { day: "Sat", date: "Sat", breakfast: "Aloo Paratha", lunch: "Veg Pulao", dinner: "Roti & Mixed Veg" },
+  { day: "Sun", date: "Sun", breakfast: "Pesarattu", lunch: "Family Thali", dinner: "Light Khichdi" }
+];
+
+export const groceryItems = [
+  { id: "onions", name: "Onions", quantity: "1 kg", category: "Vegetables" },
+  { id: "tomatoes", name: "Tomatoes", quantity: "1 kg", category: "Vegetables" },
+  { id: "rice", name: "Rice", quantity: "2 kg", category: "Grains" },
+  { id: "toor-dal", name: "Toor dal", quantity: "500 g", category: "Pulses" },
+  { id: "potatoes", name: "Potatoes", quantity: "1 kg", category: "Vegetables" },
+  { id: "curd", name: "Curd", quantity: "500 g", category: "Dairy" },
+  { id: "curry-leaves", name: "Curry leaves", quantity: "2 bunches", category: "Herbs" },
+  { id: "paneer", name: "Paneer", quantity: "200 g", category: "Dairy" }
+];
