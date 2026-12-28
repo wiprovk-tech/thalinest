@@ -46,7 +46,7 @@ ingredient_source as (
 ),
 inserted_ingredients as (
   insert into public.ingredients(name,category,default_unit)
-  select distinct ingredient_name,category,unit from ingredient_source
+  select ingredient_name,min(category),min(unit) from ingredient_source group by ingredient_name
   on conflict (name) do update set category=excluded.category,default_unit=excluded.default_unit
   returning id,name
 ),
