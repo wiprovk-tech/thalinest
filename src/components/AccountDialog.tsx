@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, LoaderCircle, LogOut, Mail, Phone, UserRound, X } from "lucide-react";
+import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
 import { getAuthProviderAvailability, isSupabaseConfigured, supabase } from "../lib/supabase";
 
 interface AccountDialogProps {
@@ -120,7 +122,10 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
 
     setBusy(true);
     try {
-      const redirectTo = import.meta.env.VITE_AUTH_REDIRECT_URL || window.location.origin;
+      const isNativeApp = Capacitor.isNativePlatform();
+      const redirectTo = isNativeApp
+        ? "com.thalinest.app://auth/callback"
+        : (import.meta.env.VITE_AUTH_REDIRECT_URL || window.location.origin);
       const { data, error: oauthError } = await withAuthTimeout(
         supabase.auth.signInWithOAuth({
           provider: "google",
@@ -134,7 +139,12 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
       }
 
       setMessage("Opening Google's secure sign-in page…");
-      window.location.assign(data.url);
+      if (isNativeApp) {
+        await Browser.open({ url: data.url });
+        setBusy(false);
+      } else {
+        window.location.assign(data.url);
+      }
     } catch (caught) {
       if (isProviderDisabled(caught)) {
         setGoogleAvailable(false);
