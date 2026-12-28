@@ -30,3 +30,24 @@
 @media(min-width:900px){.bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(620px,90vw);border:1px solid #eee;border-bottom:0;border-radius:18px 18px 0 0}.app-shell{padding-bottom:100px}}
 @media(max-width:760px){.topbar{height:60px;padding:0 15px}.main-content{padding:17px 14px 30px}.hero{grid-template-columns:1fr;padding:23px;gap:18px;border-radius:19px}.hero h1{font-size:40px}.hero-photo{min-height:170px}.category-grid{grid-template-columns:repeat(2,1fr);gap:9px}.category-card{height:143px}.region-grid{grid-template-columns:repeat(2,1fr)}.recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.recipe-image-button{height:125px}.recipe-card-body{padding:9px}.recipe-name{font-size:11px}.recipe-description{font-size:10px;min-height:45px}.section-heading h2{font-size:19px}.planner-day{grid-template-columns:48px 1fr;padding:9px;gap:7px}.day-meals{grid-template-columns:1fr;gap:7px}.day-meal{display:grid;grid-template-columns:65px 1fr 26px;align-items:center;border-left:0;border-bottom:1px solid #f0f0f0;padding:0 0 7px;gap:7px}.day-meal:last-child{border-bottom:0;padding-bottom:0}.day-meal .icon-button{margin:0}.meal-slot{font-size:8px}.day-meal strong{font-size:10px}.page-title-row h1{font-size:26px}.preference-strip{gap:9px;padding:12px}.preference-icon{width:34px;height:34px}.change-link{font-size:10px}.location-pill{font-size:10px;padding:8px 9px}.connection-note{bottom:72px;max-width:90vw;overflow:hidden;text-overflow:ellipsis}.toast{bottom:90px}}
 @media(max-width:380px){.hero h1{font-size:35px}.recipe-grid{grid-template-columns:1fr}.recipe-image-button{height:175px}.location-pill span{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.provider-grid{gap:6px}.provider-card{padding:10px 4px}}
+
+.account-backdrop{align-items:center;padding:18px}
+.account-dialog{width:min(100%,440px);max-height:90dvh;overflow:auto;background:#fff;border-radius:22px;padding:23px;box-shadow:0 24px 80px #0003}
+.account-dialog-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px}
+.account-brand-mark{width:43px;height:43px;border-radius:14px;background:var(--soft);color:var(--red);display:grid;place-items:center}
+.account-dialog h2{font-size:24px;letter-spacing:-.7px;margin:6px 0}
+.account-help{color:#777;font-size:12px;line-height:1.55;margin:7px 0 18px}
+.account-user-email{display:flex;align-items:center;gap:8px;color:#444;font-size:12px;background:#f8f8f8;border-radius:10px;padding:12px;margin:16px 0}
+.account-user-email svg{color:var(--red)}
+.account-form{display:flex;flex-direction:column;gap:5px}
+.account-form .field-label input{height:45px;border:1px solid #e7e7e7;border-radius:10px;background:#fff;padding:0 12px;color:#333;font-size:12px}
+.account-form .field-label input:focus{border-color:var(--red);outline:3px solid #e237441b}
+.form-message{font-size:11px;line-height:1.5;padding:10px 12px;border-radius:9px;margin:8px 0}
+.form-error{background:#fff0f0;color:#a3212c}
+.form-success{background:#edf8ef;color:#216b35}
+.form-info{background:#fff5e8;color:#80551a;margin:14px 0}
+.account-switch{text-align:center;color:#777;font-size:11px;margin:17px 0 0}
+.account-switch button{border:0;background:none;color:var(--red);font-weight:700;padding:0}
+.spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:480px){.account-backdrop{padding:10px}.account-dialog{padding:20px;border-radius:20px}}
