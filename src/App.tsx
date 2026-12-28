@@ -771,7 +771,7 @@ function App() {
         </section>
       </div>}
 
-      <AccountDialog open={accountOpen} user={authUser} callbackError={authCallbackError} onClose={() => setAccountOpen(false)} />
+      <AccountDialog open={accountOpen} user={authUser} callbackError={authCallbackError} onClose={() => setAccountOpen(false)} onOpenHousehold={() => { setAccountOpen(false); setActiveTab("household"); }} />
       {toast && <div className="toast" role="status">{toast}</div>}
       {!isSupabaseConfigured && <div className="connection-note">Preview mode · Connect Supabase to load published recipes.</div>}
       {isSupabaseConfigured && !connectedContent && <div className="connection-note">Connected to Supabase · Showing starter recipes until published content is added.</div>}
