@@ -48,7 +48,7 @@ export async function getAuthProviderAvailability(): Promise<AuthProviderAvailab
 
   return {
     google: settings.external?.google === true,
-    phone: settings.external?.phone === true,
+    phone: settings.external?.phone === true && smsProvider !== null,
     smsProvider,
   };
 }
