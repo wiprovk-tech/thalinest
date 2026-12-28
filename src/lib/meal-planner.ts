@@ -85,10 +85,65 @@ function stableHash(value: string): number {
 }
 
 /**
- * Build a varied seven-day menu. A recipe is not repeated until the available
- * eligible pool has been used; recent dishes, states and cuisines are gently
- * penalised so a week does not collapse into the same regional flavour profile.
- * Explicit food preferences always take priority over variety.
+ * Build a balanced set of daily home-page features. It rotates by day while
+ * deliberately spreading choices across regions, states, cuisines and meal styles.
+ */
+export function selectDailyFeaturedRecipes(
+  recipes: Recipe[],
+  limit = 6,
+  daySeed = toLocalISODate(new Date()),
+): Recipe[] {
+  const selected: Recipe[] = [];
+  const remaining = [...recipes];
+  const regionUse = new Map<string, number>();
+  const stateUse = new Map<string, number>();
+  const cuisineUse = new Map<string, number>();
+  const foodTypeUse = new Map<string, number>();
+  const mealTypeUse = new Map<string, number>();
+
+  while (selected.length < Math.max(0, limit) && remaining.length) {
+    remaining.sort((left, right) => {
+      const score = (recipe: Recipe) => {
+        const region = recipe.region || "Unknown";
+        const state = recipe.state || "Unknown";
+        const cuisine = recipe.cuisine || "Unknown";
+        const mealBalance = recipe.mealTypes.reduce(
+          (total, meal) => total + (mealTypeUse.get(meal) ?? 0), 0,
+        ) / Math.max(recipe.mealTypes.length, 1);
+        const diversityPenalty =
+          (regionUse.get(region) ?? 0) * 10000
+          + (stateUse.get(state) ?? 0) * 2500
+          + (cuisineUse.get(cuisine) ?? 0) * 900
+          + (foodTypeUse.get(recipe.foodType) ?? 0) * 180
+          + mealBalance * 140;
+        return diversityPenalty + stableHash(daySeed + "|" + recipe.id) % 100;
+      };
+      return score(left) - score(right) || left.name.localeCompare(right.name);
+    });
+
+    const recipe = remaining.shift()!;
+    selected.push(recipe);
+    const region = recipe.region || "Unknown";
+    const state = recipe.state || "Unknown";
+    const cuisine = recipe.cuisine || "Unknown";
+    regionUse.set(region, (regionUse.get(region) ?? 0) + 1);
+    stateUse.set(state, (stateUse.get(state) ?? 0) + 1);
+    cuisineUse.set(cuisine, (cuisineUse.get(cuisine) ?? 0) + 1);
+    foodTypeUse.set(recipe.foodType, (foodTypeUse.get(recipe.foodType) ?? 0) + 1);
+    for (const meal of recipe.mealTypes) {
+      mealTypeUse.set(meal, (mealTypeUse.get(meal) ?? 0) + 1);
+    }
+  }
+
+  return selected;
+}
+
+/**
+ * Build a seven-day menu without cycling through a tiny regional subset.
+ * Explicit food type remains a hard filter. Region, state and cuisine are
+ * preferred in order, but the pool progressively widens when unused local
+ * recipes run out. A recipe is repeated only after every eligible recipe for
+ * that meal slot has been used in the current week.
  */
 export function buildDailyMealSuggestions(
   startDate: string,
@@ -103,31 +158,50 @@ export function buildDailyMealSuggestions(
   const stateUse = new Map<string, number>();
   const cuisineUse = new Map<string, number>();
   const lastUsedAt = new Map<string, number>();
+  const preferenceKeys = (["region", "state", "cuisine"] as const)
+    .filter((key) => Boolean(preferences[key]));
+  const tierKeys: Array<Array<(typeof preferenceKeys)[number]>> = [];
+  const addTier = (keys: Array<(typeof preferenceKeys)[number]>) => {
+    const signature = keys.join("|");
+    if (!tierKeys.some((tier) => tier.join("|") === signature)) tierKeys.push(keys);
+  };
+
+  addTier(preferenceKeys);
+  for (const key of ["cuisine", "state", "region"] as const) {
+    if (preferenceKeys.includes(key)) addTier(preferenceKeys.filter((candidate) => candidate !== key));
+  }
+  for (const key of ["region", "state", "cuisine"] as const) {
+    if (preferenceKeys.includes(key)) addTier([key]);
+  }
+  addTier([]);
 
   for (let offset = 0; offset < 7; offset += 1) {
     const mealDate = addDaysISO(startDate, offset);
-    const usedOnDay = new Set<string>();
     const dayAssignments: PlanAssignment[] = [];
 
     for (const mealSlot of slots) {
-      let candidates = recipes.filter((recipe) =>
+      const eligible = recipes.filter((recipe) =>
         recipe.mealTypes.includes(mealSlot)
         && (preferences.foodType === undefined || preferences.foodType === "all" || recipe.foodType === preferences.foodType),
       );
+      if (!eligible.length) continue;
 
-      if (preferences.region) {
-        const regional = candidates.filter((recipe) => recipe.region === preferences.region);
-        if (regional.length) candidates = regional;
+      const matchesTier = (recipe: Recipe, keys: Array<(typeof preferenceKeys)[number]>) =>
+        keys.every((key) => recipe[key] === preferences[key]);
+
+      let candidates: Recipe[] = [];
+      for (const keys of tierKeys) {
+        const fresh = eligible.filter((recipe) =>
+          matchesTier(recipe, keys) && (recipeUse.get(recipe.id) ?? 0) === 0,
+        );
+        if (fresh.length) {
+          candidates = fresh;
+          break;
+        }
       }
-      if (preferences.state) {
-        const stateMatches = candidates.filter((recipe) => recipe.state === preferences.state);
-        if (stateMatches.length) candidates = stateMatches;
-      }
-      if (preferences.cuisine) {
-        const cuisineMatches = candidates.filter((recipe) => recipe.cuisine === preferences.cuisine);
-        if (cuisineMatches.length) candidates = cuisineMatches;
-      }
-      if (!candidates.length) continue;
+
+      // A repeat is the last resort: only after all meal-eligible options are used.
+      if (!candidates.length) candidates = eligible;
 
       const slotIndex = offset * slots.length + slots.indexOf(mealSlot);
       const seed = [
@@ -140,23 +214,26 @@ export function buildDailyMealSuggestions(
 
       const ranked = [...candidates].sort((left, right) => {
         const score = (recipe: Recipe) => {
-          const uses = recipeUse.get(recipe.id) ?? 0;
           const lastUsed = lastUsedAt.get(recipe.id);
           const gap = lastUsed === undefined ? 99 : slotIndex - lastUsed;
-          const repeatedToday = usedOnDay.has(recipe.id) ? 100000 : 0;
-          const recentRepeat = gap <= 2 ? 1200 : gap <= 4 ? 350 : gap <= 6 ? 80 : 0;
-          const sameCuisineToday = dayAssignments.some((item) => recipes.find((entry) => entry.id === item.recipeId)?.cuisine === recipe.cuisine) ? 90 : 0;
-          const sameStateToday = dayAssignments.some((item) => recipes.find((entry) => entry.id === item.recipeId)?.state === recipe.state) ? 35 : 0;
-          const statePenalty = (stateUse.get(recipe.state || "Unknown") ?? 0) * 14;
-          const cuisinePenalty = (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) * 22;
+          const recentRepeat = gap <= 2 ? 1400 : gap <= 4 ? 420 : gap <= 6 ? 120 : 0;
+          const sameCuisineToday = dayAssignments.some((item) =>
+            recipes.find((entry) => entry.id === item.recipeId)?.cuisine === recipe.cuisine,
+          ) ? 120 : 0;
+          const sameStateToday = dayAssignments.some((item) =>
+            recipes.find((entry) => entry.id === item.recipeId)?.state === recipe.state,
+          ) ? 55 : 0;
+          const statePenalty = (stateUse.get(recipe.state || "Unknown") ?? 0) * 25;
+          const cuisinePenalty = (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) * 35;
+          const reusePenalty = (recipeUse.get(recipe.id) ?? 0) * 10000;
           const tieBreak = stableHash(seed + "|" + recipe.id) % 100;
-          return uses * 10000 + repeatedToday + recentRepeat + sameCuisineToday + sameStateToday + statePenalty + cuisinePenalty + tieBreak;
+          return reusePenalty + recentRepeat + sameCuisineToday + sameStateToday
+            + statePenalty + cuisinePenalty + tieBreak;
         };
         return score(left) - score(right) || left.name.localeCompare(right.name);
       });
 
       const recipe = ranked[0];
-      usedOnDay.add(recipe.id);
       recipeUse.set(recipe.id, (recipeUse.get(recipe.id) ?? 0) + 1);
       stateUse.set(recipe.state || "Unknown", (stateUse.get(recipe.state || "Unknown") ?? 0) + 1);
       cuisineUse.set(recipe.cuisine || "Unknown", (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) + 1);
