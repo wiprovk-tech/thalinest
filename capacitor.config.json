@@ -1,0 +1,8 @@
+{
+  "appId": "com.thalinest.app",
+  "appName": "ThaliNest",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
