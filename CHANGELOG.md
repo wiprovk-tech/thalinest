@@ -23,3 +23,15 @@
 - Added live region/state/cuisine selector data sourced from the Supabase taxonomy, including cascading state and cuisine choices.
 - Added recipe search across dish names, ingredients, states and cuisines.
 - Verified dependency installation, TypeScript type-check and production build in GitHub Actions run 52247030822.
+
+## 2026-12-28 — Persistent meal planner and grocery calculator
+- Added a seven-day planner with week navigation, meal-slot recipe selectors and household servings.
+- Added Supabase RPCs to save/load authenticated weekly plans and to build grocery lists from selected recipes.
+- Added recipe ingredient amounts and steps for six starter recipes.
+- Consolidated ingredient quantities and scaled by recipe servings; pantry quantities are deducted when ingredient and unit match.
+- Added persistent purchased-item status and idempotent grocery-list recalculation.
+- Added local preview fallbacks for weekly plans and shopping lists when signed out.
+- Replaced mock provider price cards with a transparent note that live provider inventory and prices are not connected.
+- Applied the planner/catalog migrations to Supabase and verified all 16 public tables still have RLS enabled.
+- Passed transaction-scoped authenticated smoke test: 2 meal slots, 12 grocery ingredients, 100 g pantry rice deducted from 220 g planned rice, and purchased status preserved after recalculation. Test transaction rolled back.
+- GitHub Actions run 52249183621 passed dependency installation, TypeScript type-check and production build.
