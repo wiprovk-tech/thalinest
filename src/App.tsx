@@ -124,6 +124,41 @@ function App() {
   const [stateOptions, setStateOptions] = useState<StateOption[]>([]);
   const [cuisineOptions, setCuisineOptions] = useState<CuisineOption[]>([]);
 
+  const modalOpen = filterOpen || selectedRecipe !== null || mealPicker !== null || accountOpen;
+  useEffect(() => {
+    if (!modalOpen) return;
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const root = document.documentElement;
+    const previousBody = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+    const previousRootOverflow = root.style.overflow;
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    root.style.overflow = "hidden";
+
+    return () => {
+      body.style.position = previousBody.position;
+      body.style.top = previousBody.top;
+      body.style.left = previousBody.left;
+      body.style.right = previousBody.right;
+      body.style.width = previousBody.width;
+      body.style.overflow = previousBody.overflow;
+      root.style.overflow = previousRootOverflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, [modalOpen]);
+
   const regionNames = regionOptions.length ? regionOptions.map((item) => item.name) : regionCards.map((item) => item.name);
   const selectedRegionId = regionOptions.find((item) => item.name === draftPreferences.region)?.id;
   const regionStateOptions = stateOptions.filter((item) => !selectedRegionId || item.region_id === selectedRegionId);
@@ -601,7 +636,7 @@ function App() {
         <button className="location-pill" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>
           <MapPin size={15} /><span>{locationStatus === "checking" ? "Finding local food" : preferences.region || "All India"}</span><ChevronDown size={14} />
         </button>
-        <button className="avatar-button" onClick={() => setAccountOpen(true)} aria-label={authUser ? "Account" : "Sign in"}><UserRound size={19} /></button>
+        <button className="avatar-button" onClick={() => setAccountOpen(true)} aria-label={authUser ? "Account" : "Sign in"} title={authUser ? "Account" : "Sign in"}><UserRound size={19} /></button>
       </header>
 
       <main className="main-content">
@@ -724,9 +759,9 @@ function App() {
       </main>
 
       <nav className="bottom-nav" aria-label="Main navigation">
-        {([{id:"home" as const,label:"Home",icon:Home},{id:"explore" as const,label:"Explore",icon:Compass},{id:"plan" as const,label:"Plan",icon:CalendarDays},{id:"shop" as const,label:"Shop",icon:ShoppingCart},{id:"saved" as const,label:"Saved",icon:Bookmark},{id:"household" as const,label:"Home",icon:Users}]).map((item) => {
+        {([{id:"home" as const,label:"Home",icon:Home},{id:"explore" as const,label:"Explore",icon:Compass},{id:"plan" as const,label:"Plan",icon:CalendarDays},{id:"shop" as const,label:"Shop",icon:ShoppingCart},{id:"saved" as const,label:"Saved",icon:Bookmark}]).map((item) => {
           const Icon = item.icon;
-          return <button key={item.id} className={activeTab === item.id ? "nav-active" : ""} onClick={() => setActiveTab(item.id)} aria-label={item.id === "household" ? "Household" : item.label}><Icon size={19}/><span>{item.id === "household" ? "Household" : item.label}</span></button>;
+          return <button key={item.id} className={activeTab === item.id ? "nav-active" : ""} onClick={() => setActiveTab(item.id)} aria-current={activeTab === item.id ? "page" : undefined}><span className="nav-icon-wrap"><Icon size={20}/></span><span className="nav-label">{item.label}</span></button>;
         })}
       </nav>
 
@@ -771,7 +806,7 @@ function App() {
         </section>
       </div>}
 
-      <AccountDialog open={accountOpen} user={authUser} callbackError={authCallbackError} onClose={() => setAccountOpen(false)} />
+      <AccountDialog open={accountOpen} user={authUser} callbackError={authCallbackError} onClose={() => setAccountOpen(false)} onOpenHousehold={() => { setAccountOpen(false); setActiveTab("household"); }} />
       {toast && <div className="toast" role="status">{toast}</div>}
       {!isSupabaseConfigured && <div className="connection-note">Preview mode · Connect Supabase to load published recipes.</div>}
       {isSupabaseConfigured && !connectedContent && <div className="connection-note">Connected to Supabase · Showing starter recipes until published content is added.</div>}

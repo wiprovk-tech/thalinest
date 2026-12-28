@@ -19,7 +19,8 @@
     "@supabase/supabase-js": "2.121.0",
     "lucide-react": "1.96.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@fontsource/manrope": "^5.2.6"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0",
