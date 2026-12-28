@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import {
   ArrowRight, Bookmark, CalendarDays, Check, ChefHat, ChevronDown, Clock3,
   Heart, Home, MapPin, Plus, ShoppingBasket, ShoppingCart, SlidersHorizontal,
   Sparkles, Utensils, UserRound, X
 } from "lucide-react";
 import { demoRecipes, defaultMealPlan, groceryItems, type Recipe } from "./data/recipes";
+import AccountDialog from "./components/AccountDialog";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "plan" | "shop" | "saved";
@@ -40,10 +42,115 @@ function App() {
   const [selectedProvider, setSelectedProvider] = useState("Blinkit");
   const [recipes, setRecipes] = useState<Recipe[]>(demoRecipes);
   const [connectedContent, setConnectedContent] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [profileReady, setProfileReady] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
   useEffect(() => localStorage.setItem(savedKey, JSON.stringify(savedIds)), [savedIds]);
   useEffect(() => localStorage.setItem(groceryKey, JSON.stringify(checkedGroceries)), [checkedGroceries]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) setAuthUser(data.session?.user ?? null);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      setAuthUser(session?.user ?? null);
+      if (!session) setProfileReady(false);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !authUser) {
+      setProfileReady(false);
+      return;
+    }
+    let active = true;
+    async function loadProfile() {
+      try {
+        const { data, error } = await supabase!
+          .from("user_profiles")
+          .select("preferred_region_ids,preferred_state_ids,preferred_cuisine_ids,food_preference")
+          .eq("user_id", authUser.id)
+          .maybeSingle();
+        if (error) throw error;
+        if (data) {
+          let region = "";
+          let state = "";
+          let cuisine = "";
+          if (data.preferred_region_ids.length) {
+            const { data: rows } = await supabase!.from("food_regions").select("name").in("id", data.preferred_region_ids);
+            region = rows?.[0]?.name ?? "";
+          }
+          if (data.preferred_state_ids.length) {
+            const { data: rows } = await supabase!.from("states").select("name").in("id", data.preferred_state_ids);
+            state = rows?.[0]?.name ?? "";
+          }
+          if (data.preferred_cuisine_ids.length) {
+            const { data: rows } = await supabase!.from("cuisines").select("name").in("id", data.preferred_cuisine_ids);
+            cuisine = rows?.[0]?.name ?? "";
+          }
+          if (active) setPreferences({
+            region,
+            state,
+            cuisine,
+            foodType: data.food_preference,
+          });
+        }
+      } catch (caught) {
+        console.warn("Unable to load ThaliNest profile preferences:", caught);
+      } finally {
+        if (active) setProfileReady(true);
+      }
+    }
+    void loadProfile();
+    return () => { active = false; };
+  }, [authUser]);
+
+  useEffect(() => {
+    if (!supabase || !authUser || !profileReady) return;
+    let active = true;
+    async function saveProfilePreferences() {
+      try {
+        const regionIds: number[] = [];
+        const stateIds: number[] = [];
+        const cuisineIds: number[] = [];
+        if (preferences.region) {
+          const { data } = await supabase!.from("food_regions").select("id").eq("name", preferences.region).maybeSingle();
+          if (data) regionIds.push(data.id);
+        }
+        if (preferences.state) {
+          const { data } = await supabase!.from("states").select("id").eq("name", preferences.state).maybeSingle();
+          if (data) stateIds.push(data.id);
+        }
+        if (preferences.cuisine) {
+          const { data } = await supabase!.from("cuisines").select("id").eq("name", preferences.cuisine).maybeSingle();
+          if (data) cuisineIds.push(data.id);
+        }
+        if (!active) return;
+        const { error } = await supabase!.from("user_profiles").upsert({
+          user_id: authUser.id,
+          display_name: typeof authUser.user_metadata?.display_name === "string" ? authUser.user_metadata.display_name : null,
+          preferred_region_ids: regionIds,
+          preferred_state_ids: stateIds,
+          preferred_cuisine_ids: cuisineIds,
+          food_preference: preferences.foodType as "all" | "vegetarian" | "egg" | "non_vegetarian",
+        }, { onConflict: "user_id" });
+        if (error) throw error;
+      } catch (caught) {
+        console.warn("Unable to save ThaliNest profile preferences:", caught);
+      }
+    }
+    void saveProfilePreferences();
+    return () => { active = false; };
+  }, [authUser, profileReady, preferences]);
 
   useEffect(() => {
     let active = true;
@@ -144,7 +251,7 @@ function App() {
         <button className="location-pill" onClick={() => notify("Delivery location settings will be available in account preferences.")}>
           <MapPin size={15} /><span>Set your location</span><ChevronDown size={14} />
         </button>
-        <button className="avatar-button" onClick={() => notify("Profile and saved preferences will be added in the account module.")} aria-label="Profile"><UserRound size={19} /></button>
+        <button className="avatar-button" onClick={() => setAccountOpen(true)} aria-label={authUser ? "Account" : "Sign in"}><UserRound size={19} /></button>
       </header>
 
       <main className="main-content">
@@ -303,6 +410,8 @@ function App() {
           </div>
         </section>
       </div>}
+
+      <AccountDialog open={accountOpen} user={authUser} onClose={() => setAccountOpen(false)} />
 
       {toast && <div className="toast" role="status">{toast}</div>}
       {!isSupabaseConfigured && <div className="connection-note">Preview mode · Connect Supabase to load published recipes.</div>}
