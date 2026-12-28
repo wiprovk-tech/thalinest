@@ -21,20 +21,23 @@ Last inspected: 2026-12-28
 - Product: Indian regional food discovery, household meal planning, cooking coordination, pantry management and grocery comparison.
 - Payments and delivery remain with external grocery providers.
 - External cart writes require provider-authorised integrations.
-- Discovery shows personalised dishes immediately; detailed filters live in a compact preferences sheet.
+- Discovery starts from an approximate broad food region inferred from device location, then allows a manual region change or All India. No state-selection form is required.
 - Initial release target: mobile-first PWA plus a Capacitor Android debug wrapper for on-device validation.
 
 ## Implemented on `feature/thalinest-foundation`
 
 - React + TypeScript + Vite responsive customer application and PWA shell.
 - Home, a dedicated India-wide Explore food atlas, recipe cards/details, search and saved-recipes screens.
-- Food atlas browses 80 regional dish references across all 28 states and 8 Union Territories (36 state/UT records) and all 6 broad food regions. Its 12 categories include everyday meals, breakfast/tiffin, rice/millet, breads, dal/legumes, vegetable curries, fish/meat/eggs, snacks, sweets/festival foods, accompaniments, fermented foods, and soups/stews.
-- Explore filters by region, state/UT, category, meal slot, food type and text (dish, local name, state, region and common ingredients); detail view shows home context, common building blocks, cooking style and source attribution.
+- Food atlas now browses 170 regional home-food references across all 28 states and 8 Union Territories (36 state/UT records), all 6 broad food regions, and 15 controlled categories.
+- Categories include everyday meals, breakfast/tiffin, rice/millet, breads, dals/legumes, vegetable curries, fish/meat/eggs, snacks, sweets/festival foods, accompaniments, fermented foods, soups/stews, cooling drinks, salads/raw sides and pickles/preserves.
+- Explore supports search by dish/local name/ingredients/state/region, broad region filtering, meal-slot filtering, food-type filtering and category chips. There is no state-selection form. Details show local name, home context, common building blocks, cooking style and sources.
+- 7 regional dish records currently have dish-matched Wikimedia Commons photography with author credits, licence labels and linked source pages; all other dishes show an explicit designed photo placeholder.
+- The food atlas uses a readable Manrope + DM Serif Display type system, larger card typography, spacious photo-led layouts and warm editorial colours. Existing app typography and navigation were also raised to a more readable mobile-first scale.
 - Regional dish references live in separate `regional_dishes` and `dish_categories` tables. They are intentionally not used by the grocery calculator until independently converted into measured, reviewed recipes with quantities and steps.
-- All 80 initial regional entries are marked `needs_local_review`; they are representative food traditions, not a ranking or statistically verified list of India's favourite home-cooked dishes. Research methodology and editorial review process are documented in [docs/food-atlas-curation.md](./docs/food-atlas-curation.md).
+- All 170 initial regional entries are marked `needs_local_review`; they are representative food traditions, not a ranking or statistically verified list of India's favourite home-cooked dishes. Research methodology and image attributions are documented in [docs/food-atlas-curation.md](./docs/food-atlas-curation.md).
 - Supabase email/password sign-up, sign-in and sign-out UI.
-- Signed-in users load and save region/state/cuisine and food-type preferences in their Supabase profile.
-- Region/state/cuisine selector options load from the Supabase taxonomy.
+- Signed-in users load and save broad food-region, cuisine and food-type preferences in their Supabase profile. State is not required.
+- Broad food-region/cuisine selector options load from the Supabase taxonomy; the user can choose All India or change region.
 - Weekly planner with previous/next week navigation, breakfast/lunch/dinner selectors, household servings, and Save Week.
 - The planner pre-fills daily region-based suggestions using deterministic pseudo-random selection keyed to the date and preference; reopening on the same day stays stable, while a new day can rotate suggested meals.
 - Every suggested assignment is marked `daily_suggestion`; manual user changes are marked `manual` and retained when daily suggestions refresh. The user can choose any other published recipe or explicitly reshuffle suggestions.
@@ -67,6 +70,11 @@ Applied migrations:
 7. `20261228075820_planner_suggestion_provenance`
 8. `20261228081442_regional_home_food_atlas`
 9. `20261228081838_seed_regional_sweets`
+10. `20261228082344_regional_dish_images`
+11. `20261228083224_expand_indian_home_food_catalogue`
+12. `20261228083338_regional_food_photos_drinks_and_sides`
+8. `20261228081442_regional_home_food_atlas`
+9. `20261228081838_seed_regional_sweets`
 
 Verified public schema:
 - 18 tables with RLS enabled on all 18.
@@ -74,7 +82,10 @@ Verified public schema:
 - 36 states and union territories.
 - 17 cities.
 - 15 cuisine records.
-- 6 published starter recipes.
+- 170 published regional home-food references across all 36 state/UTs and 6 broad regions.
+- 15 active discovery categories.
+- 7 records with verified Commons photo metadata (author, licence and source page); 163 use a placeholder.
+- 6 published full starter recipes.
 - 29 ingredients, 37 recipe/ingredient quantity rows, and 24 cooking steps.
 
 Planner/database functions:
@@ -121,4 +132,4 @@ Only the Supabase URL and publishable key belong in browser-exposed environment 
 
 ## Important verification boundary
 
-The signed-in planner and grocery-list flows are connected to the live Supabase database, and a transaction-scoped authenticated smoke test passed. The 80 new regional entries are discovery-only references awaiting local review; their building-block ingredient lists are not measured recipe quantities. The six full starter recipes still require editorial validation. The app has not been deployed as a public production service. Live grocery prices, stock, orders and external cart operations are not connected.
+The signed-in planner and grocery-list flows are connected to the live Supabase database, and a transaction-scoped authenticated smoke test passed. The 170 regional entries are discovery-only references awaiting local review; their building-block ingredient lists are not measured recipe quantities. Seven have credited, licence-recorded photos, with placeholders for the rest. The six full starter recipes still require editorial validation. The app has not been deployed as a public production service. Live grocery prices, stock, orders and external cart operations are not connected.
