@@ -25,6 +25,8 @@ http://localhost:5173/**
 
 Add any additional Vercel preview origin you actually use. Supabase only redirects to URLs on the allowlist.
 
+For the Android app, the native callback is `com.thalinest.app://auth/callback`. Add this exact URI to the Supabase Redirect URLs list. The Android build adds the matching intent filter and opens Google OAuth in a system browser tab before returning to the app.
+
 ## 2. Configure Google sign-in
 
 1. Open Google Cloud Console → Google Auth Platform → Clients.
