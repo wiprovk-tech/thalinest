@@ -21,7 +21,7 @@ This document is the change-control contract for the mobile app, Supabase backen
 | Generated versus manually chosen meal | `planned_meal_recipes.selection_source` |
 | Grocery calculation and persistence | `build_grocery_list_from_plan`, `grocery_lists`, `grocery_list_items` |
 | Pantry stock and grocery deductions | `public.pantry_items` plus grocery RPC |
-| Saved recipes | Table and RLS are present; current app interaction is still device-local and needs account sync implementation |
+| Saved recipes | Signed-in users load/save through `public.saved_recipes` with per-user RLS; signed-out preview remains device-local |
 
 All 16 current public tables have RLS enabled. User-owned rows are scoped to the authenticated user through owner policies, including joined ownership checks for planned meals and grocery items. The planner RPCs execute as `SECURITY INVOKER`, use an empty fixed search path, and are executable by `authenticated`, not `anon`.
 
