@@ -59,3 +59,9 @@
 - Added a Node.js API scaffold with health and authenticated identity routes, JWT verification through Supabase Auth, CORS allowlisting and structured request logs.
 - Added migration-ledger PR checks and a manual, protected, main-branch-only database deployment workflow. Documented the required production environment secrets and review process.
 - Added operations documentation for environments, migrations, authentication diagnostics, logs, secrets and release checks.
+
+## 2026-12-28 — Keep the backend on Supabase
+- Removed the temporary Node.js API scaffold and its scripts/tests from the feature branch.
+- Kept the direct Supabase architecture: client-side Supabase Auth and RLS-scoped Data API access, with SQL RPCs for atomic operations.
+- Documented Supabase Edge Functions as the place for future external calls that require private provider credentials.
+- Kept migration review, migration-ledger checks and the manual protected production deployment workflow.
