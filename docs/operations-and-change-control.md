@@ -2,58 +2,74 @@
 
 ## Current architecture
 
-- React / Capacitor is the user interface.
-- Supabase Auth is the identity provider. The browser/mobile client starts Google, phone OTP and email flows; the application must never store user passwords itself.
-- Supabase PostgreSQL is the application database. All 18 public tables currently have RLS enabled.
-- A Node.js API scaffold now lives in server/. It exposes GET /health and GET /api/v1/me, validates Supabase access tokens and emits structured JSON request logs.
-- The Node.js API is source-controlled but is not deployed or connected to a hosting service yet. External grocery, SMS and other provider API routes are not implemented.
-- The existing UI still performs its current Supabase data reads and writes directly using the publishable key and RLS. Move sensitive business rules and third-party calls behind the Node API incrementally; do not expose provider secrets in VITE_ variables.
+- React + Capacitor is the user interface.
+- The app connects directly to the Supabase project using the Supabase JavaScript SDK and a public publishable key.
+- Supabase Auth manages email/password, Google OAuth and mobile SMS OTP identities and sessions.
+- Supabase PostgreSQL is the application database. The current public schema has 18 tables, all with Row Level Security (RLS) enabled.
+- Supabase RPCs handle database operations that need to be performed atomically, such as saving a weekly meal plan and calculating a grocery list.
+- There is no separate Node.js/Express application server. Do not introduce one for ordinary database access or authentication.
+- Never place a service-role key, database password, OAuth client secret, SMS credential or third-party API key in the mobile/browser bundle or a `VITE_*` variable.
+
+## Where code should run
+
+| Work | Correct place |
+|---|---|
+| Sign-in, session refresh, user identity | Supabase Auth via the app SDK |
+| Ordinary user-owned reads and writes | Supabase Data API with RLS |
+| Atomic database operations | Reviewed Postgres functions/RPCs, with RLS-aware permissions |
+| Schema, indexes, policies and triggers | Timestamped SQL migrations |
+| Secret-bearing external API calls and webhooks | Supabase Edge Functions |
+| Image and file storage | Supabase Storage with storage policies |
+| Auth/database/storage diagnostics | Supabase Dashboard logs and audit logs |
+
+Keep direct app-to-Supabase access for user-scoped data. If an external service needs a private credential, the app calls a Supabase Edge Function; that function validates the user, checks ownership/permissions, reads credentials from Supabase Function Secrets and calls the provider. Do not put provider credentials in frontend code.
+
+No Supabase Edge Functions or external grocery-provider integrations have been deployed yet. Add an Edge Function only when a real integration requirement exists; do not create a server layer pre-emptively.
 
 ## Migration policy
 
-1. Every schema or database-function change must be committed as a new timestamped SQL file under supabase/migrations/.
-2. Do not edit an already-applied migration. Add a new forward migration instead.
+1. Every schema, policy, trigger, index or database-function change must be committed as a new timestamped SQL file under `supabase/migrations/`.
+2. Never edit a migration that has already been applied to a shared/hosted database. Add a new forward migration instead.
 3. Open a pull request and review SQL for data loss, RLS changes, grants, indexes, locking and backfill cost.
 4. The migration-ledger workflow checks timestamp format, duplicate versions and empty files on PRs.
-5. Production migration deployment is manual, only from main, through the protected GitHub environment named production. It runs supabase migration list, applies pending files with supabase db push --yes --remote, then lists the history again.
-6. Configure required reviewers for the production environment in GitHub Settings → Environments. Add these environment secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD and SUPABASE_PROJECT_REF. Do not add them to repository files or VITE_ variables.
-7. Keep additive, backward-compatible migrations where possible. For a failed or incorrect production change, create a corrective migration; don't assume a down migration can safely restore user data.
+5. Production migration deployment is manual, only from `main`, through the protected GitHub environment named `production`. It lists remote migration history, applies pending migration files using the Supabase CLI and lists the history again.
+6. Configure required reviewers for the production environment in GitHub Settings → Environments. Add these environment secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` and `SUPABASE_PROJECT_REF`. Do not commit them.
+7. Keep migrations additive and backward-compatible where possible. For a failed or incorrect production change, create a corrective migration; do not assume a down migration can safely restore user data.
 
-The existing live Supabase project already has 12 migrations recorded. The new workflow does not run automatically and no new production migration was applied while adding this control system.
+The live Supabase project has 12 migrations recorded. No new production migration was applied while adding this change-control workflow.
 
 ## Environment separation
 
-There is currently one Supabase project, which is the live connected project. A separate staging database has not been provisioned. Before production use, create and configure a staging Supabase project or branch, and deploy/test migrations there first. Supabase staging or branching can add usage charges; do not create it without reviewing the displayed cost.
+There is currently one connected Supabase project. A separate staging database has not been provisioned. Before production releases, create and configure a staging Supabase project or branch, deploy and test migrations there first, and then promote the same reviewed migration files to production. Supabase staging/branching can add usage charges; review the cost before creating one.
 
-The production deployment workflow is deliberately manual and protected. It is not a substitute for staging tests. Do not enable the production workflow until the GitHub production environment reviewers and secrets are configured.
+The production migration workflow is deliberately manual and protected. It does not apply migrations automatically on every push. Do not enable it until the GitHub production environment reviewers and secrets are configured.
 
 ## Authentication and sign-in troubleshooting
 
-Supabase Auth logs are available in the Supabase Dashboard → Logs → Auth. The live project log checked on 2026-12-28 recorded a Google authorization request rejected with HTTP 400 and error `provider is not enabled`. This means the Google provider must be enabled and configured in Supabase Auth before the button can be enabled in the frontend build.
+Supabase Auth logs are available in the Supabase Dashboard → Logs → Auth. The live project log checked on 2026-12-28 recorded a Google authorization request rejected with HTTP 400 and error `provider is not enabled`. Google must be enabled and configured in Supabase Auth before that sign-in option is enabled in an app build.
 
-An email sign-up request was also rejected with `email_address_invalid`; review the exact submitted address and the email provider settings. A successful auth request has not yet been confirmed for this project.
+An email sign-up request was also rejected with `email_address_invalid`; review the exact address submitted and the Auth email settings. At the time of the database check, no Auth users had been created.
 
 The frontend provider flags fail closed:
-- VITE_GOOGLE_OAUTH_ENABLED=true only after Google OAuth credentials, Supabase provider configuration and redirect allowlisting are complete.
-- VITE_PHONE_OTP_ENABLED=true only after phone auth and an SMS provider have been configured and tested.
+- `VITE_GOOGLE_OAUTH_ENABLED=true` only after Google OAuth client credentials, Supabase provider configuration and redirect allowlisting are complete.
+- `VITE_PHONE_OTP_ENABLED=true` only after phone auth and an SMS provider have been configured and tested.
 
-The app uses a 20-second request timeout for auth operations that should complete in-app and shows a visible error instead of spinning indefinitely. OAuth navigation leaves the app for the provider's secure sign-in page; a provider-side configuration error must still be fixed at the Supabase Auth layer.
+The app has request timeouts and visible errors so failed auth requests do not leave a permanent spinner. OAuth and OTP failures should be diagnosed from the Supabase Auth logs using request path, HTTP status and error code. Correct the provider configuration in Supabase rather than adding an app-server proxy.
 
 ## Logs and incident diagnosis
 
-- Supabase retains platform logs for Auth, PostgREST, PostgreSQL, Storage and related services. Use the request ID, endpoint path, HTTP status and error code to correlate incidents.
-- The Node API writes one structured JSON log entry per request with request ID, route, method, status and duration. Tokens, cookies, passwords, OTPs and request bodies are not logged.
-- Once the API is hosted, send stdout/stderr to the host's log service and configure alerts for 5xx spikes and auth failures.
-- A central error tracker (for example Sentry), an operator dashboard and application-level audit history for administrative changes are not configured yet. Add them before public launch.
-- Never write access tokens, refresh tokens, OAuth secrets, SMS codes, payment details or sensitive user profile fields to application logs.
+- Supabase exposes Auth, PostgREST, PostgreSQL, Storage and related platform logs. Use the timestamp, endpoint, HTTP status, error code and request ID to diagnose incidents.
+- Supabase Auth audit logs provide the identity event history; avoid duplicating passwords, tokens or OTP values in app-level tables.
+- Do not log access/refresh tokens, passwords, OTP codes, OAuth secrets, payment data or unnecessary personal profile fields.
+- A central error tracker (for example Sentry), an operator dashboard and an application-level audit trail for administrative changes are not configured yet. Add these only when the operational need is clear, keeping user secrets out of events.
 
 ## Release checklist
 
 - [ ] PR checks pass, including TypeScript and production build.
-- [ ] SQL migrations have been reviewed and migration-ledger check passes.
+- [ ] SQL migrations have been reviewed and the migration-ledger check passes.
 - [ ] A staging database has received the migration and passed smoke tests.
-- [ ] Backup / restore point is confirmed for high-risk production changes.
+- [ ] Backup/restore point is confirmed for high-risk production changes.
 - [ ] Production GitHub environment approval is enabled.
-- [ ] Provider secrets exist only in server-side secret stores.
+- [ ] Provider credentials exist only in Supabase Auth settings or Supabase Function Secrets.
 - [ ] Auth provider callbacks and phone OTP delivery have passed end-to-end tests.
-- [ ] Node API health, auth validation, CORS and structured logging have passed deployment smoke tests.
+- [ ] Any new Edge Function has auth verification, ownership checks, input validation, timeouts, safe logging and a successful deployment smoke test.
