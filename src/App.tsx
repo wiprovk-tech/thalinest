@@ -671,7 +671,7 @@ function App() {
     return (
       <article className="recipe-card" key={recipe.id}>
         <button className="recipe-image-button" onClick={() => setSelectedRecipe(recipe)} aria-label={`View ${recipe.name}`}>
-          {recipe.imageUrl && <img src={recipe.imageUrl} alt={recipe.name} loading="lazy" />}
+          {recipe.imageUrl ? <img src={recipe.imageUrl} alt={recipe.name} loading="lazy" /> : <span className="recipe-image-placeholder" aria-label="Regional home-style dish"><span>🍲</span><small>{recipe.state || "India"} · Home-style</small></span>}
           <span className="image-time"><Clock3 size={13} /> {recipe.prepMinutes + recipe.cookMinutes} min</span>
         </button>
         <div className="recipe-card-body">
