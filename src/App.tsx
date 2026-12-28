@@ -26,11 +26,13 @@ const initialPreferences: Preference = { region: "", cuisine: "", foodType: "all
 const locationRegionKey = "thalinest.detectedFoodRegion.v1";
 const manualRegionKey = "thalinest.manualFoodRegion.v1";
 function foodRegionFromCoordinates(latitude: number, longitude: number): string {
+  // Approximate food-region defaults only; this is not intended to identify a state or city.
   if (longitude >= 88.4 && latitude >= 20) return "Northeast Indian";
-  if (latitude < 18 || (latitude < 20 && longitude >= 77.5)) return "South Indian";
-  if (latitude >= 25.5 && longitude < 82.5) return "North Indian";
-  if (latitude >= 20 && latitude < 25.5 && longitude >= 74.3 && longitude <= 82.4) return "Central Indian";
   if (longitude < 75.5 && latitude >= 15 && latitude < 25.5) return "West Indian";
+  if (latitude < 20 && longitude >= 74.5) return "South Indian";
+  if (latitude < 15) return "South Indian";
+  if (latitude >= 25.5 && longitude < 82.5) return "North Indian";
+  if (latitude >= 20 && latitude < 25.5 && longitude >= 75.5 && longitude < 82.5) return "Central Indian";
   if (longitude >= 82.5 && latitude >= 18 && latitude < 29.5) return "East Indian";
   return latitude >= 24 ? "North Indian" : latitude < 20 ? "South Indian" : "";
 }
