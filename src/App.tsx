@@ -117,7 +117,7 @@ function App() {
       const client = supabase;
       const currentUser = authUser;
       try {
-        const { data: planRow, error: planLoadError } = await client
+        const { data: planRow, error: planLoadError } = await client!
           .from("meal_plans")
           .select("id,servings")
           .eq("user_id", currentUser.id)
@@ -132,7 +132,7 @@ function App() {
           return;
         }
 
-        const { data: mealRows, error: mealLoadError } = await client
+        const { data: mealRows, error: mealLoadError } = await client!
           .from("planned_meals")
           .select("id,meal_date,meal_slot")
           .eq("meal_plan_id", planRow.id)
@@ -141,13 +141,13 @@ function App() {
 
         const mealIds = (mealRows ?? []).map((row) => row.id);
         const { data: recipeLinks, error: recipeLinksError } = mealIds.length
-          ? await client.from("planned_meal_recipes").select("planned_meal_id,recipe_id,servings").in("planned_meal_id", mealIds)
+          ? await client!.from("planned_meal_recipes").select("planned_meal_id,recipe_id,servings").in("planned_meal_id", mealIds)
           : { data: [], error: null };
         if (recipeLinksError) throw recipeLinksError;
 
         const recipeIds = [...new Set((recipeLinks ?? []).map((row) => row.recipe_id))];
         const { data: recipeNames, error: recipeNamesError } = recipeIds.length
-          ? await client.from("recipes").select("id,name").in("id", recipeIds)
+          ? await client!.from("recipes").select("id,name").in("id", recipeIds)
           : { data: [], error: null };
         if (recipeNamesError) throw recipeNamesError;
 
@@ -448,7 +448,6 @@ function App() {
 
   async function persistWeeklyPlan(): Promise<string> {
     if (!supabase || !authUser) throw new Error("Sign in to save a plan across devices.");
-    const currentUser = authUser;
     const assignments = planAssignments.map((item) => ({
       meal_date: item.mealDate,
       meal_slot: item.mealSlot,
