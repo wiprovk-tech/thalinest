@@ -334,6 +334,7 @@ export type Database = {
           id: string
           planned_meal_id: string
           recipe_id: string
+          selection_source: string
           servings: number
           sort_order: number
         }
@@ -343,6 +344,7 @@ export type Database = {
           id?: string
           planned_meal_id: string
           recipe_id: string
+          selection_source?: string
           servings?: number
           sort_order?: number
         }
@@ -351,6 +353,7 @@ export type Database = {
           id?: string
           planned_meal_id?: string
           recipe_id?: string
+          selection_source?: string
           servings?: number
           sort_order?: number
         }
