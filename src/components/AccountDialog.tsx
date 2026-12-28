@@ -8,6 +8,7 @@ interface AccountDialogProps {
   user: User | null;
   callbackError?: string;
   onClose: () => void;
+  onOpenHousehold: () => void;
 }
 
 type AccountMode = "signin" | "signup";
@@ -35,7 +36,7 @@ function isProviderDisabled(caught: unknown): boolean {
   return message.includes("unsupported provider") || message.includes("provider is not enabled");
 }
 
-export default function AccountDialog({ open, user, callbackError = "", onClose }: AccountDialogProps) {
+export default function AccountDialog({ open, user, callbackError = "", onClose, onOpenHousehold }: AccountDialogProps) {
   const [mode, setMode] = useState<AccountMode>("signin");
   const [method, setMethod] = useState<SignInMethod>("email");
   const [displayName, setDisplayName] = useState("");
@@ -260,6 +261,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
             <h2 id="account-title">Welcome back.</h2>
             <p className="account-user-email">{user.phone ? <Phone size={15} /> : <Mail size={15} />} {user.phone ?? user.email ?? "Signed-in account"}</p>
             <p className="account-help">Your saved food preferences and weekly plans can sync with this account across your devices.</p>
+            <button type="button" className="account-household-link" onClick={onOpenHousehold}><UserRound size={15}/> Open household</button>
             {error && <p className="auth-error-note" role="alert">{error}</p>}
             <button className="button button-primary full-button" onClick={handleSignOut} disabled={busy}>
               {busy ? <LoaderCircle className="spin" size={16} /> : <LogOut size={16} />}
@@ -352,6 +354,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose 
               </form>
             )}
 
+            {mode === "signin" && <button type="button" className="account-household-link" onClick={onOpenHousehold}><UserRound size={15}/> Household</button>}
             <p className="auth-account-link">
               {mode === "signin" ? "New to ThaliNest?" : "Already have an account?"}{" "}
               <button type="button" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setMethod("email"); setOtpSent(false); setOtp(""); resetFeedback(); }}>
