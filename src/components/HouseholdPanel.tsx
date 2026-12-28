@@ -141,7 +141,7 @@ export default function HouseholdPanel({ user }: Props) {
         <button type="button" className="icon-button" onClick={() => void refresh()} aria-label="Refresh households"><RefreshCw size={16}/></button>
       </div>
 
-      {pendingInviteToken && <div className="household-pending-invite"><div><strong>You have a household invitation</strong><span>Sign in with the email address that received this invitation, then accept it here.</span></div><button type="button" className="button button-primary" disabled={accepting} onClick={() => void handleAcceptInvite()}>{accepting ? "Accepting…" : "Accept invitation"}</button></div>}
+      {pendingInviteToken && <div className="household-pending-invite"><div><strong>You have a household invitation</strong><span>Sign in with the email address that received this invitation, then accept it here.</span></div><button type="button" className="button button-primary" disabled={accepting || !/^[a-f0-9]{64}$/.test(pendingInviteToken)} onClick={() => void handleAcceptInvite()}>{accepting ? "Accepting…" : "Accept invitation"}</button></div>}
       {error && <p className="form-message form-error" role="alert">{error}</p>}
       {notice && <p className="household-notice" role="status">{notice}</p>}
 
