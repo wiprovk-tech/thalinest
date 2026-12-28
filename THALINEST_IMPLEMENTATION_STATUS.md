@@ -65,7 +65,7 @@ No Edge Functions have been deployed yet.
 
 ## Remaining work
 
-- Run `npm install`, `npm run typecheck` and `npm run build` in a Node environment.
+- Dependency install, `npm run typecheck`, and `npm run build` passed in GitHub Actions on the foundation branch (run 2).
 - Add automated CI and application tests.
 - Add authentication UI and account-backed preferences.
 - Persist meal plans, pantry, saved recipes and grocery lists.
@@ -88,4 +88,4 @@ Only the Supabase URL and publishable key belong in browser-exposed environment 
 
 ## Important verification boundary
 
-The current customer interface is a functional UI foundation, not a fully persisted production app. Its meal plan and grocery comparison values are demo data. No live grocery stock, price, order, or cart operation is currently connected.
+The current customer interface is a functional UI foundation, not a fully persisted production app. GitHub Actions run 1 initially failed because npm caching expected a lockfile; the workflow was corrected, and run 2 passed dependency installation, type-check and production build. Its meal plan and grocery comparison values are demo data. No live grocery stock, price, order, or cart operation is currently connected.
