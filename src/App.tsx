@@ -102,6 +102,90 @@ function App() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    async function loadWeekPlan() {
+      setPlanLoading(true);
+      setPlanError("");
+      if (!supabase || !authUser) {
+        setMealPlanId(null);
+        setPlanServings(2);
+        setPlanAssignments(readStorage(planStorageKey(planWeekStart), []));
+        setPlanLoading(false);
+        return;
+      }
+
+      const client = supabase;
+      const currentUser = authUser;
+      try {
+        const { data: planRow, error: planLoadError } = await client
+          .from("meal_plans")
+          .select("id,servings")
+          .eq("user_id", currentUser.id)
+          .eq("start_date", planWeekStart)
+          .maybeSingle();
+        if (planLoadError) throw planLoadError;
+        if (!active) return;
+        if (!planRow) {
+          setMealPlanId(null);
+          setPlanServings(2);
+          setPlanAssignments([]);
+          return;
+        }
+
+        const { data: mealRows, error: mealLoadError } = await client
+          .from("planned_meals")
+          .select("id,meal_date,meal_slot")
+          .eq("meal_plan_id", planRow.id)
+          .order("meal_date");
+        if (mealLoadError) throw mealLoadError;
+
+        const mealIds = (mealRows ?? []).map((row) => row.id);
+        const { data: recipeLinks, error: recipeLinksError } = mealIds.length
+          ? await client.from("planned_meal_recipes").select("planned_meal_id,recipe_id,servings").in("planned_meal_id", mealIds)
+          : { data: [], error: null };
+        if (recipeLinksError) throw recipeLinksError;
+
+        const recipeIds = [...new Set((recipeLinks ?? []).map((row) => row.recipe_id))];
+        const { data: recipeNames, error: recipeNamesError } = recipeIds.length
+          ? await client.from("recipes").select("id,name").in("id", recipeIds)
+          : { data: [], error: null };
+        if (recipeNamesError) throw recipeNamesError;
+
+        const mealsById = new Map((mealRows ?? []).map((row) => [row.id, row]));
+        const namesById = new Map((recipeNames ?? []).map((row) => [row.id, row.name]));
+        const validSlots = new Set(["breakfast", "lunch", "dinner"]);
+        const assignments: PlanAssignment[] = (recipeLinks ?? []).flatMap((row) => {
+          const meal = mealsById.get(row.planned_meal_id);
+          const recipeName = namesById.get(row.recipe_id);
+          if (!meal || !recipeName || !validSlots.has(meal.meal_slot)) return [];
+          return [{
+            mealDate: meal.meal_date,
+            mealSlot: meal.meal_slot as MealSlot,
+            recipeId: row.recipe_id,
+            recipeName,
+            servings: row.servings,
+          }];
+        });
+
+        if (active) {
+          setMealPlanId(planRow.id);
+          setPlanServings(planRow.servings);
+          setPlanAssignments(assignments);
+        }
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : "Unable to load your saved weekly plan.";
+        if (active) setPlanError(message);
+        console.warn("Unable to load ThaliNest meal plan:", caught);
+      } finally {
+        if (active) setPlanLoading(false);
+      }
+    }
+
+    void loadWeekPlan();
+    return () => { active = false; };
+  }, [authUser, planWeekStart]);
+
+  useEffect(() => {
     if (!supabase || !authUser) {
       setProfileReady(false);
       return;
@@ -314,6 +398,34 @@ function App() {
 
   const savedRecipes = recipes.filter((recipe) => savedIds.includes(recipe.id));
   const itemsToBuy = shoppingItems.filter((item) => !item.isPurchased && item.quantity > 0).length;
+  const weekDays = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+    const isoDate = addDaysISO(planWeekStart, index);
+    return { isoDate, ...formatDayLabel(isoDate) };
+  }), [planWeekStart]);
+  const weekRangeLabel = `${formatDayLabel(planWeekStart).date} – ${formatDayLabel(addDaysISO(planWeekStart, 6)).date}`;
+
+  useEffect(() => {
+    if (activeTab !== "shop" || !authUser || !supabase || !mealPlanId) return;
+    let active = true;
+    async function loadExistingList() {
+      const client = supabase!;
+      const { data, error } = await client
+        .from("grocery_lists")
+        .select("id")
+        .eq("user_id", authUser!.id)
+        .eq("meal_plan_id", mealPlanId!)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!active || error || !data) return;
+      try {
+        await loadShoppingList(data.id);
+      } catch (caught) {
+        console.warn("Unable to load saved grocery list:", caught);
+      }
+    }
+    void loadExistingList();
+    return () => { active = false; };
+  }, [activeTab, authUser, mealPlanId]);
 
   function notify(message: string) { setToast(message); }
 
