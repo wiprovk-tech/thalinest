@@ -132,6 +132,10 @@ function App() {
     ? visibleCuisines.map((item) => item.name)
     : ["Hyderabadi", "Mysorean", "Mangalorean", "Udupi", "Coorg", "Chettinad", "Kongunadu", "Tamil", "Malabar", "Punjabi", "Awadhi", "Bengali", "Maharashtrian", "Gujarati", "Goan"];
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("household_invite")) setActiveTab("household");
+  }, []);
+
   useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
   useEffect(() => {
     const url = new URL(window.location.href);
