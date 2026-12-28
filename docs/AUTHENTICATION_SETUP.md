@@ -54,7 +54,7 @@ ThaliNest uses Supabase's native Twilio Verify phone provider. Twilio generates 
 5. If you previously created a custom Send SMS Hook pointing to the old ThaliNest 2Factor function, remove or disable that hook under **Authentication → Hooks**. Twilio Verify is the native provider and must not be routed through that old hook.
 6. Open the [Supabase Authentication Providers page](https://supabase.com/dashboard/project/xswntgjcbcnyrrhxlatg/auth/providers).
 7. Expand **Phone**, enable phone sign-in, and choose **Twilio Verify** as the Phone Provider.
-8. Paste the Twilio Verification Service SID into **Twilio Verify Service ID** and save the provider settings. Do not put Twilio credentials in Vite variables, Git, or browser code.
+8. In the Twilio Verify provider fields, enter your Twilio **Account SID** (`AC...`), **Auth Token**, and the Verification Service SID (`VA...`) in **Twilio Verify Service ID**. Save the provider settings. Keep these credentials only in Supabase's provider settings; never put them in Vite variables, Git, or browser code.
 9. In Twilio Verify, check that SMS is enabled and India is allowed for the service/account. Confirm your account has an active billing method and sufficient balance/usage allowance.
 10. Set conservative OTP request limits and configure CAPTCHA in Supabase before public launch.
 
