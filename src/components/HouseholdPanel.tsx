@@ -4,6 +4,7 @@ import { ChefHat, Copy, Home, Mail, Plus, RefreshCw, Users } from "lucide-react"
 import {
   createHousehold,
   createHouseholdInvitation,
+  acceptHouseholdInvitation,
   loadHouseholdInvitations,
   loadHouseholds,
   type HouseholdInvitation,
@@ -32,6 +33,8 @@ export default function HouseholdPanel({ user }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [pendingInviteToken] = useState(() => new URLSearchParams(window.location.search).get("household_invite") ?? "");
+  const [accepting, setAccepting] = useState(false);
 
   const selected = households.find((household) => household.id === selectedId) ?? households[0];
   const canInvite = selected?.role === "owner" || selected?.role === "admin";
@@ -100,6 +103,24 @@ export default function HouseholdPanel({ user }: Props) {
     setInvitations(rows);
   }
 
+  async function handleAcceptInvite() {
+    if (!pendingInviteToken || !/^[a-f0-9]{64}$/.test(pendingInviteToken)) {
+      setError("This invitation link is invalid or incomplete.");
+      return;
+    }
+    setAccepting(true); setError(""); setNotice("");
+    try {
+      await acceptHouseholdInvitation(pendingInviteToken);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("household_invite");
+      window.history.replaceState(window.history.state, document.title, url.toString());
+      await refresh();
+      setNotice("You have joined the household.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to accept this invitation.");
+    } finally { setAccepting(false); }
+  }
+
   async function copyInvite() {
     if (!inviteUrl) return;
     try {
@@ -120,6 +141,7 @@ export default function HouseholdPanel({ user }: Props) {
         <button type="button" className="icon-button" onClick={() => void refresh()} aria-label="Refresh households"><RefreshCw size={16}/></button>
       </div>
 
+      {pendingInviteToken && <div className="household-pending-invite"><div><strong>You have a household invitation</strong><span>Sign in with the email address that received this invitation, then accept it here.</span></div><button type="button" className="button button-primary" disabled={accepting} onClick={() => void handleAcceptInvite()}>{accepting ? "Accepting…" : "Accept invitation"}</button></div>}
       {error && <p className="form-message form-error" role="alert">{error}</p>}
       {notice && <p className="household-notice" role="status">{notice}</p>}
 
