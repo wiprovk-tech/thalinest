@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { demoRecipes, type Recipe } from "./data/recipes";
 import AccountDialog from "./components/AccountDialog";
-import { addDaysISO, buildLocalGroceryItems, formatDayLabel, getMondayISO, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
+import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDayLabel, getMondayISO, mergeDailyMealSuggestions, toLocalISODate, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "plan" | "shop" | "saved";
@@ -194,7 +194,9 @@ function App() {
       if (!supabase || !authUser) {
         setMealPlanId(null);
         setPlanServings(2);
-        setPlanAssignments(readStorage(planStorageKey(planWeekStart), []));
+        const storedAssignments = readStorage<PlanAssignment[]>(planStorageKey(planWeekStart), []);
+        const dailySuggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, 2);
+        setPlanAssignments(mergeDailyMealSuggestions(storedAssignments, dailySuggestions));
         setPlanLoading(false);
         return;
       }
@@ -213,7 +215,7 @@ function App() {
         if (!planRow) {
           setMealPlanId(null);
           setPlanServings(2);
-          setPlanAssignments([]);
+          setPlanAssignments(buildDailyMealSuggestions(planWeekStart, recipes, preferences, 2));
           return;
         }
 
@@ -226,7 +228,7 @@ function App() {
 
         const mealIds = (mealRows ?? []).map((row) => row.id);
         const { data: recipeLinks, error: recipeLinksError } = mealIds.length
-          ? await client!.from("planned_meal_recipes").select("planned_meal_id,recipe_id,servings").in("planned_meal_id", mealIds)
+          ? await client!.from("planned_meal_recipes").select("planned_meal_id,recipe_id,servings,selection_source").in("planned_meal_id", mealIds)
           : { data: [], error: null };
         if (recipeLinksError) throw recipeLinksError;
 
@@ -249,6 +251,7 @@ function App() {
             recipeId: row.recipe_id,
             recipeName,
             servings: row.servings,
+            selectionSource: row.selection_source === "daily_suggestion" ? "daily_suggestion" : "manual",
           }];
         });
 
@@ -268,7 +271,7 @@ function App() {
 
     void loadWeekPlan();
     return () => { active = false; };
-  }, [authUser, planWeekStart]);
+  }, [authUser, planWeekStart, recipes, preferences.region, preferences.state, preferences.cuisine, preferences.foodType]);
 
   useEffect(() => {
     if (!supabase || !authUser) {
@@ -522,6 +525,15 @@ function App() {
 
   function notify(message: string) { setToast(message); }
 
+  function refreshDailySuggestions() {
+    const recommendationDay = `${toLocalISODate(new Date())}|${Date.now()}`;
+    const suggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planServings, recommendationDay);
+    const next = mergeDailyMealSuggestions(planAssignments, suggestions);
+    setPlanAssignments(next);
+    if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(next));
+    notify("Regional meal suggestions refreshed. Your manual selections were kept.");
+  }
+
   function toggleSaved(id: string) {
     setSavedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
@@ -531,7 +543,7 @@ function App() {
     if (recipeId) {
       const recipe = recipes.find((item) => item.id === recipeId);
       if (!recipe) return;
-      next.push({ mealDate, mealSlot, recipeId, recipeName: recipe.name, servings: planServings });
+      next.push({ mealDate, mealSlot, recipeId, recipeName: recipe.name, servings: planServings, selectionSource: "manual" });
     }
     next.sort((a, b) => a.mealDate.localeCompare(b.mealDate) || a.mealSlot.localeCompare(b.mealSlot));
     setPlanAssignments(next);
@@ -546,6 +558,7 @@ function App() {
       meal_slot: item.mealSlot,
       recipe_id: item.recipeId,
       servings: item.servings,
+      selection_source: item.selectionSource ?? "manual",
     }));
     const { data, error } = await supabase.rpc("save_weekly_meal_plan", {
       p_start_date: planWeekStart,
@@ -882,6 +895,17 @@ function App() {
             <button className="week-today" onClick={() => setPlanWeekStart(getMondayISO())}>This week</button>
           </div>
 
+          <div className="planner-recommendation-note">
+            <Sparkles size={18} />
+            <div>
+              <strong>Daily regional suggestions</strong>
+              <span>{preferences.region
+                ? `New ${preferences.region} meal ideas are suggested by day. Change any meal whenever you like.`
+                : "Choose a food region in preferences to prioritise local dishes. Suggestions still appear from across India."}</span>
+            </div>
+            <button type="button" className="text-action" onClick={refreshDailySuggestions}>Reshuffle</button>
+          </div>
+
           <div className="planner-summary">
             <div className="planner-summary-copy">
               <strong>Household servings</strong>
@@ -914,14 +938,34 @@ function App() {
                     {(["breakfast", "lunch", "dinner"] as const).map((slot) => {
                       const assigned = planAssignments.find((item) => item.mealDate === day.isoDate && item.mealSlot === slot);
                       const options = recipes.filter((recipe) => recipe.mealTypes.includes(slot));
+                      const dietaryOptions = options.filter((recipe) => preferences.foodType === "all" || recipe.foodType === preferences.foodType);
+                      const regionalOptions = dietaryOptions.filter((recipe) => !preferences.region || recipe.region === preferences.region);
+                      const stateOptionsForSlot = regionalOptions.filter((recipe) => !preferences.state || recipe.state === preferences.state);
+                      const cuisineOptionsForSlot = stateOptionsForSlot.filter((recipe) => !preferences.cuisine || recipe.cuisine === preferences.cuisine);
+                      const recommendedOptions = cuisineOptionsForSlot.length
+                        ? cuisineOptionsForSlot
+                        : stateOptionsForSlot.length
+                          ? stateOptionsForSlot
+                          : regionalOptions.length
+                            ? regionalOptions
+                            : dietaryOptions;
+                      const recommendedIds = new Set(recommendedOptions.map((recipe) => recipe.id));
+                      const otherOptions = options.filter((recipe) => !recommendedIds.has(recipe.id));
                       return (
                         <div className="day-meal" key={slot}>
                           <span className="meal-slot">{slot}</span>
                           <select className="meal-select" value={assigned?.recipeId ?? ""} onChange={(event) => updatePlanSlot(day.isoDate, slot, event.target.value)} aria-label={`${day.full} ${slot}`}>
                             <option value="">Choose a dish…</option>
-                            {options.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
+                            {recommendedOptions.length > 0 && <optgroup label={preferences.region ? `${preferences.region} suggestions` : "Daily suggestions"}>
+                              {recommendedOptions.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
+                            </optgroup>}
+                            {otherOptions.length > 0 && <optgroup label="All other dishes">
+                              {otherOptions.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
+                            </optgroup>}
                           </select>
-                          {assigned && <small className="meal-servings">{assigned.servings} servings</small>}
+                          <small className={`meal-servings ${assigned?.selectionSource === "daily_suggestion" ? "meal-suggested" : ""}`}>
+                            {assigned ? (assigned.selectionSource === "daily_suggestion" ? "Daily pick" : `${assigned.servings} servings`) : ""}
+                          </small>
                         </div>
                       );
                     })}
