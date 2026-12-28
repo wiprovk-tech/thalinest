@@ -1,6 +1,14 @@
 import type { Recipe } from "../data/recipes";
 
 export type MealSlot = "breakfast" | "lunch" | "dinner";
+export type PlanSelectionSource = "manual" | "daily_suggestion";
+
+export interface RecommendationPreferences {
+  region?: string;
+  state?: string;
+  cuisine?: string;
+  foodType?: string;
+}
 
 export interface PlanAssignment {
   mealDate: string;
@@ -8,6 +16,7 @@ export interface PlanAssignment {
   recipeId: string;
   recipeName: string;
   servings: number;
+  selectionSource?: PlanSelectionSource;
 }
 
 export interface PantryStock {
@@ -64,6 +73,94 @@ export function formatDayLabel(isoDate: string): { day: string; date: string; fu
 export function formatQuantity(value: number): string {
   if (Number.isInteger(value)) return String(value);
   return value < 10 ? value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "") : value.toFixed(1);
+}
+
+function stableHash(value: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * Each date receives stable pseudo-random choices from the selected region.
+ * Suggestions stay put when the app is reopened that day and rotate the next day.
+ */
+export function buildDailyMealSuggestions(
+  startDate: string,
+  recipes: Recipe[],
+  preferences: RecommendationPreferences,
+  servings = 2,
+  recommendationDay = toLocalISODate(new Date()),
+): PlanAssignment[] {
+  const slots: MealSlot[] = ["breakfast", "lunch", "dinner"];
+  const suggestions: PlanAssignment[] = [];
+
+  for (let offset = 0; offset < 7; offset += 1) {
+    const mealDate = addDaysISO(startDate, offset);
+    const usedOnDay = new Set<string>();
+
+    for (const mealSlot of slots) {
+      let candidates = recipes.filter((recipe) =>
+        recipe.mealTypes.includes(mealSlot)
+        && (preferences.foodType === undefined || preferences.foodType === "all" || recipe.foodType === preferences.foodType),
+      );
+
+      if (preferences.region) {
+        const regional = candidates.filter((recipe) => recipe.region === preferences.region);
+        if (regional.length) candidates = regional;
+      }
+      if (preferences.state) {
+        const stateMatches = candidates.filter((recipe) => recipe.state === preferences.state);
+        if (stateMatches.length) candidates = stateMatches;
+      }
+      if (preferences.cuisine) {
+        const cuisineMatches = candidates.filter((recipe) => recipe.cuisine === preferences.cuisine);
+        if (cuisineMatches.length) candidates = cuisineMatches;
+      }
+
+      if (!candidates.length) continue;
+
+      candidates = [...candidates].sort((left, right) => left.name.localeCompare(right.name));
+      const unused = candidates.filter((recipe) => !usedOnDay.has(recipe.id));
+      const pool = unused.length ? unused : candidates;
+      const seed = [
+        recommendationDay,
+        mealDate,
+        preferences.region ?? "all-regions",
+        preferences.state ?? "all-states",
+        preferences.cuisine ?? "all-cuisines",
+        preferences.foodType ?? "all",
+        mealSlot,
+      ].join("|");
+      const recipe = pool[stableHash(seed) % pool.length];
+
+      usedOnDay.add(recipe.id);
+      suggestions.push({
+        mealDate,
+        mealSlot,
+        recipeId: recipe.id,
+        recipeName: recipe.name,
+        servings,
+        selectionSource: "daily_suggestion",
+      });
+    }
+  }
+
+  return suggestions;
+}
+
+/** Replace generated choices without changing meals the user picked manually. */
+export function mergeDailyMealSuggestions(
+  existing: PlanAssignment[],
+  suggestions: PlanAssignment[],
+): PlanAssignment[] {
+  const manual = existing.filter((item) => item.selectionSource !== "daily_suggestion");
+  const lockedSlots = new Set(manual.map((item) => `${item.mealDate}|${item.mealSlot}`));
+  return [...manual, ...suggestions.filter((item) => !lockedSlots.has(`${item.mealDate}|${item.mealSlot}`))]
+    .sort((left, right) => left.mealDate.localeCompare(right.mealDate) || left.mealSlot.localeCompare(right.mealSlot));
 }
 
 function normaliseUnit(quantity: number, unit: string): { quantity: number; unit: string } {
