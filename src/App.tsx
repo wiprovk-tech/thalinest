@@ -114,6 +114,7 @@ function App() {
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [toast, setToast] = useState("");
   const [planWeekStart, setPlanWeekStart] = useState(() => getMondayISO());
+  const [activePlanDate, setActivePlanDate] = useState(() => toLocalISODate(new Date()));
   const [recommendationDay, setRecommendationDay] = useState(() => toLocalISODate(new Date()));
   const [planAssignments, setPlanAssignments] = useState<PlanAssignment[]>(() => readStorage(planStorageKey(getMondayISO()), []));
   const [planServings, setPlanServings] = useState(2);
@@ -123,6 +124,7 @@ function App() {
   const [planError, setPlanError] = useState("");
   const [mealPicker, setMealPicker] = useState<{ mealDate: string; mealSlot: MealSlot } | null>(null);
   const [mealPickerSearch, setMealPickerSearch] = useState("");
+  const [authCallbackError, setAuthCallbackError] = useState("");
   const [recipes, setRecipes] = useState<Recipe[]>(demoRecipes);
   const [connectedContent, setConnectedContent] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -144,6 +146,25 @@ function App() {
     : ["Hyderabadi", "Mysorean", "Mangalorean", "Udupi", "Coorg", "Chettinad", "Kongunadu", "Tamil", "Malabar", "Punjabi", "Awadhi", "Bengali", "Maharashtrian", "Gujarati", "Goan"];
 
   useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+    const callbackError = url.searchParams.get("error_description")
+      ?? url.searchParams.get("error")
+      ?? hash.get("error_description")
+      ?? hash.get("error");
+    if (!callbackError) return;
+
+    setAuthCallbackError(callbackError.replace(/\+/g, " "));
+    setAccountOpen(true);
+    ["error", "error_code", "error_description"].forEach((key) => {
+      url.searchParams.delete(key);
+      hash.delete(key);
+    });
+    url.hash = hash.toString() ? "#" + hash.toString() : "";
+    window.history.replaceState(window.history.state, document.title, url.toString());
+  }, []);
   useEffect(() => localStorage.setItem(manualRegionKey, JSON.stringify(regionPreferenceManual)), [regionPreferenceManual]);
 
   useEffect(() => {
@@ -560,6 +581,12 @@ function App() {
     return { isoDate, ...formatDayLabel(isoDate) };
   }), [planWeekStart]);
   const weekRangeLabel = `${formatDayLabel(planWeekStart).date} – ${formatDayLabel(addDaysISO(planWeekStart, 6)).date}`;
+  const activePlanDay = weekDays.find((day) => day.isoDate === activePlanDate) ?? weekDays[0];
+  const activeDayAssignments = planAssignments.filter((item) => item.mealDate === activePlanDay?.isoDate);
+  const plannedMealsThisWeek = planAssignments.filter((item) =>
+    item.mealDate >= planWeekStart && item.mealDate <= addDaysISO(planWeekStart, 6),
+  ).length;
+  const planProgress = Math.min(100, Math.round((plannedMealsThisWeek / 21) * 100));
   const mealPickerRecipes = useMemo(() => {
     if (!mealPicker) return [];
     const candidates = recipes.filter((recipe) => recipe.mealTypes.includes(mealPicker.mealSlot));
@@ -998,112 +1025,131 @@ function App() {
 
         {activeTab === "explore" && <FoodAtlas initialRegion={preferences.region} />}
 
-        {activeTab === "plan" && <section className="page-section">
-          <div className="page-title-row">
-            <div>
+        {activeTab === "plan" && <section className="page-section planner-page">
+          <header className="planner-hero">
+            <div className="planner-hero-eyebrow">
               <span className="eyebrow muted-eyebrow">YOUR HOUSEHOLD MENU</span>
-              <h1>Plan your week</h1>
-              <p>Choose a dish for each meal. Your servings feed the grocery calculator.</p>
+              <span className="planner-region-chip"><MapPin size={13} /> {preferences.region || "All India"}</span>
             </div>
-            <span className="soft-badge"><CalendarDays size={14} /> 7 days</span>
-          </div>
-
-          <div className="week-navigation">
-            <button className="icon-button" onClick={() => setPlanWeekStart(addDaysISO(planWeekStart, -7))} aria-label="Previous week"><ChevronDown className="week-previous" size={17}/></button>
-            <strong>{weekRangeLabel}</strong>
-            <button className="icon-button" onClick={() => setPlanWeekStart(addDaysISO(planWeekStart, 7))} aria-label="Next week"><ChevronDown className="week-next" size={17}/></button>
-            <button className="week-today" onClick={() => setPlanWeekStart(getMondayISO())}>This week</button>
-          </div>
-
-          <div className="planner-recommendation-note">
-            <Sparkles size={18} />
-            <div>
-              <strong>Daily regional suggestions</strong>
-              <span>{preferences.region
-                ? `New ${preferences.region} meal ideas are suggested by day. Change any meal whenever you like.`
-                : "Choose a food region in preferences to prioritise local dishes. Suggestions still appear from across India."}</span>
+            <div className="planner-hero-heading">
+              <div>
+                <h1>Your week,<br /><em>at your table.</em></h1>
+                <p>Three simple choices a day. Make the menu yours, one meal at a time.</p>
+              </div>
+              <div className="planner-progress-ring" aria-label={`${plannedMealsThisWeek} of 21 meals planned`}>
+                <strong>{plannedMealsThisWeek}<small>/21</small></strong>
+                <span>meals planned</span>
+              </div>
             </div>
-            <button type="button" className="text-action" onClick={refreshDailySuggestions}>Reshuffle</button>
-          </div>
-
-          <div className="planner-summary">
-            <div className="planner-summary-copy">
-              <strong>Household servings</strong>
-              <span>Ingredient quantities scale with the servings you set here.</span>
+            <div className="planner-progress-track" aria-hidden="true"><span style={{ width: `${planProgress}%` }} /></div>
+            <div className="planner-hero-footer">
+              <div className="week-navigation planner-week-navigation">
+                <button className="icon-button" onClick={() => { const next = addDaysISO(planWeekStart, -7); setPlanWeekStart(next); setActivePlanDate(next); }} aria-label="Previous week"><ChevronDown className="week-previous" size={17}/></button>
+                <strong>{weekRangeLabel}</strong>
+                <button className="icon-button" onClick={() => { const next = addDaysISO(planWeekStart, 7); setPlanWeekStart(next); setActivePlanDate(next); }} aria-label="Next week"><ChevronDown className="week-next" size={17}/></button>
+                <button className="week-today" onClick={() => { const today = toLocalISODate(new Date()); setPlanWeekStart(getMondayISO()); setActivePlanDate(today); }}>This week</button>
+              </div>
+              <label className="planner-servings">
+                <span>For</span>
+                <input type="number" min="1" max="100" value={planServings} aria-label="Household servings" onChange={(event) => {
+                  const nextServings = Math.min(100, Math.max(1, Number(event.target.value) || 1));
+                  setPlanServings(nextServings);
+                  const nextAssignments = planAssignments.map((item) => ({ ...item, servings: nextServings }));
+                  setPlanAssignments(nextAssignments);
+                  if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(nextAssignments));
+                }} />
+                <span>people</span>
+              </label>
             </div>
-            <label className="servings-control">
-              <span>People</span>
-              <input type="number" min="1" max="100" value={planServings} onChange={(event) => {
-                const nextServings = Math.min(100, Math.max(1, Number(event.target.value) || 1));
-                setPlanServings(nextServings);
-                const nextAssignments = planAssignments.map((item) => ({ ...item, servings: nextServings }));
-                setPlanAssignments(nextAssignments);
-                if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(nextAssignments));
-              }} />
-            </label>
-            <button className="button button-primary button-small" onClick={() => void saveWeeklyPlan()} disabled={planSaving || planLoading}>
-              {planSaving ? "Saving…" : "Save week"}
-            </button>
-          </div>
+          </header>
 
           {planError && <p className="form-message form-error" role="alert">{planError}</p>}
           {planLoading ? (
-            <div className="empty-state planner-loading"><CalendarDays size={24}/><strong>Loading your weekly plan</strong><span>Checking your saved meals.</span></div>
+            <div className="empty-state planner-loading"><CalendarDays size={24}/><strong>Setting your table</strong><span>Loading the meals in your week.</span></div>
           ) : (
-            <div className="planner-list">
-              {weekDays.map((day) => (
-                <article className="planner-day" key={day.isoDate}>
-                  <div className="day-label"><strong>{day.day}</strong><span>{day.date}</span></div>
-                  <div className="day-meals">
+            <>
+              <nav className="planner-day-strip" aria-label="Choose a day">
+                {weekDays.map((day) => {
+                  const dayCount = planAssignments.filter((item) => item.mealDate === day.isoDate).length;
+                  const selected = day.isoDate === activePlanDay?.isoDate;
+                  const isToday = day.isoDate === toLocalISODate(new Date());
+                  return (
+                    <button
+                      type="button"
+                      key={day.isoDate}
+                      className={selected ? "planner-day-tab is-selected" : "planner-day-tab"}
+                      onClick={() => setActivePlanDate(day.isoDate)}
+                      role="tab"
+                      aria-selected={selected}
+                    >
+                      <span>{day.day}</span>
+                      <strong>{day.date.split(" ")[0]}</strong>
+                      <small>{dayCount}/3 meals{isToday ? " · Today" : ""}</small>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {activePlanDay && (
+                <section className="planner-day-focus" aria-labelledby="planner-selected-date">
+                  <div className="planner-focus-heading">
+                    <div>
+                      <span className="eyebrow muted-eyebrow">YOUR DAILY MENU</span>
+                      <h2 id="planner-selected-date">{activePlanDay.full}</h2>
+                      <p>{activeDayAssignments.length === 3 ? "Your day is fully planned." : `${activeDayAssignments.length} of 3 meals planned · Add or change anything below.`}</p>
+                    </div>
+                    <button type="button" className="planner-reshuffle" onClick={refreshDailySuggestions}><Sparkles size={15} /> Refresh ideas</button>
+                  </div>
+
+                  <div className="planner-meal-stack">
                     {(["breakfast", "lunch", "dinner"] as const).map((slot) => {
-                      const assigned = planAssignments.find((item) => item.mealDate === day.isoDate && item.mealSlot === slot);
+                      const assigned = activeDayAssignments.find((item) => item.mealSlot === slot);
                       const assignedRecipe = recipes.find((recipe) => recipe.id === assigned?.recipeId);
                       const slotEmoji = slot === "breakfast" ? "🥣" : slot === "lunch" ? "🍛" : "🍲";
+                      const slotTime = slot === "breakfast" ? "Start the day" : slot === "lunch" ? "Midday meal" : "Wind down";
                       return (
-                        <article className="day-meal" key={slot}>
-                          <div className="meal-card-topline">
-                            <span className="meal-slot">{slot}</span>
-                            {assigned && <small className={assigned.selectionSource === "daily_suggestion" ? "meal-pick-badge suggested" : "meal-pick-badge"}>
-                              {assigned.selectionSource === "daily_suggestion" ? "Regional pick" : "Your choice"}
-                            </small>}
+                        <article className="planner-meal-card" key={slot}>
+                          <span className="planner-meal-image">
+                            <span className="planner-meal-fallback" aria-hidden="true">{slotEmoji}</span>
+                            {assignedRecipe?.imageUrl && <img src={assignedRecipe.imageUrl} alt={assignedRecipe.name} loading="lazy" onError={(event) => event.currentTarget.remove()} />}
+                            {assignedRecipe && <span className="planner-image-duration"><Clock3 size={12} /> {assignedRecipe.prepMinutes + assignedRecipe.cookMinutes} min</span>}
+                          </span>
+                          <div className="planner-meal-details">
+                            <div className="planner-meal-label-row">
+                              <span className="planner-meal-label">{slot}</span>
+                              <span className={assigned?.selectionSource === "daily_suggestion" ? "planner-origin suggested" : "planner-origin"}>
+                                {assigned ? (assigned.selectionSource === "daily_suggestion" ? "Suggested for you" : "Your choice") : slotTime}
+                              </span>
+                            </div>
+                            <strong>{assignedRecipe?.name ?? assigned?.recipeName ?? "Choose a dish"}</strong>
+                            <small>{assignedRecipe ? [assignedRecipe.state, assignedRecipe.region].filter(Boolean).join(" · ") : "Add a favourite or discover something new."}</small>
+                            <span className="planner-meal-servings">{assigned ? `${assigned.servings} servings` : "No meal selected"}</span>
                           </div>
                           <button
                             type="button"
-                            className="planned-meal-card"
-                            onClick={() => { setMealPicker({ mealDate: day.isoDate, mealSlot: slot }); setMealPickerSearch(""); }}
-                            aria-label={day.full + " " + slot + ": " + (assignedRecipe?.name ?? "Choose a dish") + ". Change dish."}
+                            className="planner-meal-edit"
+                            onClick={() => { setMealPicker({ mealDate: activePlanDay.isoDate, mealSlot: slot }); setMealPickerSearch(""); }}
                           >
-                            <span className="planned-meal-photo">
-                              <span className="planned-meal-fallback" aria-hidden="true">{slotEmoji}</span>
-                              {assignedRecipe?.imageUrl && <img src={assignedRecipe.imageUrl} alt={assignedRecipe.name} loading="lazy" onError={(event) => event.currentTarget.remove()} />}
-                              <span className="planned-meal-photo-time">
-                                <Clock3 size={12} /> {assignedRecipe ? (assignedRecipe.prepMinutes + assignedRecipe.cookMinutes) + " min" : "Explore dishes"}
-                              </span>
-                            </span>
-                            <span className="planned-meal-info">
-                              <strong>{assignedRecipe?.name ?? assigned?.recipeName ?? "Choose a dish"}</strong>
-                              <small>{assignedRecipe ? assignedRecipe.state + " · " + assignedRecipe.region : "Add a meal to this slot"}</small>
-                            </span>
-                            <span className="planned-meal-change"><Pencil size={13} /> {assignedRecipe ? "Change dish" : "Choose dish"}</span>
+                            <Pencil size={14} /> {assigned ? "Change" : "Choose"}
                           </button>
-                          <small className="meal-servings">{assigned ? assigned.servings + " servings" : "Not planned yet"}</small>
                         </article>
                       );
                     })}
                   </div>
-                </article>
-              ))}
-            </div>
+                </section>
+              )}
+            </>
           )}
 
-          <div className="inline-note"><ChefHat size={18}/><div><strong>Share with your home cook</strong><span>Household invitations and a separate cook view are the next collaboration step.</span></div></div>
-          <div className="planner-actions">
-            <button className="button button-light" onClick={() => void saveWeeklyPlan()} disabled={planSaving || planLoading}>{planSaving ? "Saving…" : "Save weekly plan"}</button>
-            <button className="button button-primary" onClick={() => void createGroceryList()} disabled={groceryLoading || planLoading}>
-              {groceryLoading ? "Calculating…" : "Calculate grocery list"} <ArrowRight size={16}/>
+          <div className="planner-bottom-actions">
+            <button className="button button-light" onClick={() => void saveWeeklyPlan()} disabled={planSaving || planLoading || !planAssignments.length}>
+              {planSaving ? "Saving…" : "Save weekly plan"}
+            </button>
+            <button className="button button-primary" onClick={() => void createGroceryList()} disabled={groceryLoading || planLoading || !planAssignments.length}>
+              {groceryLoading ? "Calculating…" : "Build my grocery list"} <ArrowRight size={16}/>
             </button>
           </div>
-          <p className="sheet-footnote">{authUser ? "Your plan is saved to your ThaliNest account when you save or calculate groceries." : "This preview saves on this device. Sign in to sync the plan and grocery list across devices."}</p>
+          <p className="sheet-footnote planner-sync-note">{authUser ? "Your weekly menu syncs to your ThaliNest account when you save it." : "Your plan is saved on this device. Sign in to sync it across devices."}</p>
         </section>}
 
         {activeTab === "shop" && <section className="page-section">
@@ -1283,7 +1329,7 @@ function App() {
         </section>
       </div>}
 
-      <AccountDialog open={accountOpen} user={authUser} onClose={() => setAccountOpen(false)} />
+      <AccountDialog open={accountOpen} user={authUser} callbackError={authCallbackError} onClose={() => setAccountOpen(false)} />
 
       {toast && <div className="toast" role="status">{toast}</div>}
       {!isSupabaseConfigured && <div className="connection-note">Preview mode · Connect Supabase to load published recipes.</div>}
