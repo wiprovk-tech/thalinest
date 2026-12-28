@@ -10,6 +10,15 @@ export interface PlanAssignment {
   servings: number;
 }
 
+export interface PantryStock {
+  id: string;
+  ingredientId: string | null;
+  name: string;
+  category: string;
+  quantity: number;
+  unit: string;
+}
+
 export interface ShoppingItem {
   id: string;
   ingredientId: string | null;
@@ -74,6 +83,7 @@ export function buildLocalGroceryItems(
   assignments: PlanAssignment[],
   recipes: Recipe[],
   previous: ShoppingItem[] = [],
+  pantry: PantryStock[] = [],
 ): ShoppingItem[] {
   const totals = new Map<string, {
     ingredientId: string | null;
@@ -103,6 +113,13 @@ export function buildLocalGroceryItems(
     }
   }
 
+  const pantryByKey = new Map<string, number>();
+  for (const item of pantry) {
+    const normalised = normaliseUnit(item.quantity, item.unit);
+    const key = itemKey(item.ingredientId, item.name, normalised.unit);
+    pantryByKey.set(key, (pantryByKey.get(key) ?? 0) + normalised.quantity);
+  }
+
   const previousByKey = new Map(previous.map((item) => [
     itemKey(item.ingredientId, item.name, item.unit),
     item,
@@ -111,15 +128,16 @@ export function buildLocalGroceryItems(
   return [...totals.entries()]
     .map(([key, value]) => {
       const old = previousByKey.get(key);
+      const remaining = Math.max(value.quantity - (pantryByKey.get(key) ?? 0), 0);
       return {
         id: old?.id ?? `local:${key}`,
         ingredientId: value.ingredientId,
         name: value.name,
         category: value.category,
-        quantity: Math.round(value.quantity * 1000) / 1000,
+        quantity: Math.round(remaining * 1000) / 1000,
         unit: value.unit,
         isPurchased: old?.isPurchased ?? false,
-        inPantry: false,
+        inPantry: remaining === 0,
       };
     })
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
