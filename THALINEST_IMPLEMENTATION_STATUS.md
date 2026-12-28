@@ -120,12 +120,21 @@ No Supabase Edge Functions have been deployed yet. No live grocery provider endp
 - The new `selection_source` field and replacement RPC were verified in a transaction using an authenticated test user; a `daily_suggestion` assignment round-tripped into `planned_meal_recipes`. The user and test rows were rolled back.
 - The temporary test user and all test rows were rolled back; no test account or test data was retained.
 
+## Household collaboration milestone (2026-12-28)
+
+- Added a reviewed migration for household records, household membership roles (owner, admin, member, cook) and expiring email-bound invitation records.
+- Added RLS policies so members can read only their own household and roster; only household owners/admins can edit household details and manage invitations. Membership creation is restricted to authenticated database RPCs.
+- Added atomic create_household, create_household_invitation and accept_household_invitation RPCs. Invitation tokens are 256-bit random values; only SHA-256 digests are stored. Acceptance checks the signed-in, confirmed account email, token, expiry and revocation state.
+- Added a Household screen to create households, inspect membership counts/roles, issue invitation links for manual sharing, and list invitations. Invite links route directly into the screen and can be accepted after signing in with the invited email.
+- The migration is committed to the feature branch but has not been applied to the live Supabase project. This follows the repository's protected, manual migration process.
+- Remaining in this feature area: server-side email delivery via a Supabase Edge Function, member-removal/role-management controls, household-level preference aggregation, shared meal-plan and pantry authorization, and a cook-facing menu view. Until those are added and migrated, the existing meal plans and pantry remain user-scoped.
+
 ## Remaining work
 
 - Review and correct the six starter recipes' quantities, authenticity, steps and source attribution with an editor / recipe reviewer before production reliance.
 - Add pantry expiry-date alerts, storage locations and bulk inventory tools.
 - Persist saved recipes to user accounts (implemented in the current feature branch using the existing `saved_recipes` table and user-scoped RLS).
-- Add household invitations, family preferences, home-cook roles and a cook-facing menu view.
+- Complete household email delivery, member administration, family preference aggregation, shared meal-plan/pantry access and a cook-facing menu view (household foundation and manual invitation links are now implemented on this branch).
 - All 170 regional references need local editorial review; prioritise underrepresented tribal, hill, coastal, island and Northeast food traditions.
 - Convert selected regional references into complete, measured recipes with tested cooking steps, servings and verified ingredients before using them in meal planning or grocery calculations.
 - Increase dish-specific photo coverage beyond the current 7 images, retaining image credits, licence details and source pages.
