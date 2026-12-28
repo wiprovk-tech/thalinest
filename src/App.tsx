@@ -311,8 +311,8 @@ function App() {
 
       const recipeIds = recipeRows.map((row) => row.id);
       const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
-        client.from("recipe_ingredients").select("recipe_id,ingredient_id,quantity,unit,sort_order").in("recipe_id", recipeIds).order("sort_order"),
-        client.from("recipe_steps").select("recipe_id,step_number,instruction").in("recipe_id", recipeIds).order("step_number"),
+        client!.from("recipe_ingredients").select("recipe_id,ingredient_id,quantity,unit,sort_order").in("recipe_id", recipeIds).order("sort_order"),
+        client!.from("recipe_steps").select("recipe_id,step_number,instruction").in("recipe_id", recipeIds).order("step_number"),
       ]);
       if (!active) return;
       if (ingredientRowsError) console.warn("Unable to load recipe ingredients:", ingredientRowsError);
