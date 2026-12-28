@@ -5,8 +5,9 @@ import {
   Heart, Home, MapPin, Plus, Search, ShoppingBasket, ShoppingCart, SlidersHorizontal,
   Sparkles, Utensils, UserRound, X
 } from "lucide-react";
-import { demoRecipes, defaultMealPlan, groceryItems, type Recipe } from "./data/recipes";
+import { demoRecipes, type Recipe } from "./data/recipes";
 import AccountDialog from "./components/AccountDialog";
+import { addDaysISO, buildLocalGroceryItems, formatDayLabel, getMondayISO, type MealSlot, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "plan" | "shop" | "saved";
@@ -16,7 +17,8 @@ type StateOption = { id: number; name: string; slug: string; region_id: number; 
 type CuisineOption = { id: number; name: string; slug: string; state_id: number | null; city_id: number | null };
 const preferenceKey = "thalinest.preferences.v1";
 const savedKey = "thalinest.savedRecipes.v1";
-const groceryKey = "thalinest.groceryChecked.v1";
+const shoppingKey = "thalinest.shopping.v1";
+const planStorageKey = (weekStart: string) => `thalinest.weekPlan.v1.${weekStart}`;
 const initialPreferences: Preference = { region: "", state: "", cuisine: "", foodType: "all" };
 
 const regionCards = [
@@ -40,11 +42,19 @@ function App() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [savedIds, setSavedIds] = useState<string[]>(() => readStorage(savedKey, []));
-  const [checkedGroceries, setCheckedGroceries] = useState<string[]>(() => readStorage(groceryKey, []));
+  const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>(() => readStorage(shoppingKey, []));
+  const [shoppingListId, setShoppingListId] = useState<string | null>(null);
+  const [groceryLoading, setGroceryLoading] = useState(false);
+  const [groceryError, setGroceryError] = useState("");
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [toast, setToast] = useState("");
-  const [plan, setPlan] = useState(defaultMealPlan);
-  const [selectedProvider, setSelectedProvider] = useState("Blinkit");
+  const [planWeekStart, setPlanWeekStart] = useState(() => getMondayISO());
+  const [planAssignments, setPlanAssignments] = useState<PlanAssignment[]>(() => readStorage(planStorageKey(getMondayISO()), []));
+  const [planServings, setPlanServings] = useState(2);
+  const [mealPlanId, setMealPlanId] = useState<string | null>(null);
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planSaving, setPlanSaving] = useState(false);
+  const [planError, setPlanError] = useState("");
   const [recipes, setRecipes] = useState<Recipe[]>(demoRecipes);
   const [connectedContent, setConnectedContent] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -72,7 +82,7 @@ function App() {
 
   useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
   useEffect(() => localStorage.setItem(savedKey, JSON.stringify(savedIds)), [savedIds]);
-  useEffect(() => localStorage.setItem(groceryKey, JSON.stringify(checkedGroceries)), [checkedGroceries]);
+  useEffect(() => localStorage.setItem(shoppingKey, JSON.stringify(shoppingItems)), [shoppingItems]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -201,36 +211,86 @@ function App() {
   }, []);
 
   useEffect(() => {
+    const client = supabase;
+    if (!client) return;
     let active = true;
     async function loadRecipes() {
-      if (!supabase) return;
-      const { data, error } = await supabase
+      const { data: recipeRows, error } = await client
         .from("recipes")
         .select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)")
-        .eq("is_published", true).limit(40);
-      if (!active || error || !data?.length) return;
+        .eq("is_published", true)
+        .limit(100);
+      if (!active || error || !recipeRows?.length) {
+        if (error) console.warn("Unable to load published recipes:", error);
+        return;
+      }
+
+      const recipeIds = recipeRows.map((row) => row.id);
+      const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
+        client.from("recipe_ingredients").select("recipe_id,ingredient_id,quantity,unit,sort_order").in("recipe_id", recipeIds).order("sort_order"),
+        client.from("recipe_steps").select("recipe_id,step_number,instruction").in("recipe_id", recipeIds).order("step_number"),
+      ]);
+      if (!active) return;
+      if (ingredientRowsError) console.warn("Unable to load recipe ingredients:", ingredientRowsError);
+      if (stepRowsError) console.warn("Unable to load recipe steps:", stepRowsError);
+
+      const ingredientIds = [...new Set((recipeIngredientRows ?? []).map((row) => row.ingredient_id))];
+      const { data: ingredientRows, error: ingredientNamesError } = ingredientIds.length
+        ? await client.from("ingredients").select("id,name,category").in("id", ingredientIds)
+        : { data: [], error: null };
+      if (!active) return;
+      if (ingredientNamesError) console.warn("Unable to load ingredient names:", ingredientNamesError);
+
+      const ingredientById = new Map((ingredientRows ?? []).map((row) => [row.id, row]));
+      const ingredientsByRecipe = new Map<string, typeof recipeIngredientRows>();
+      for (const row of recipeIngredientRows ?? []) {
+        const rows = ingredientsByRecipe.get(row.recipe_id) ?? [];
+        rows.push(row);
+        ingredientsByRecipe.set(row.recipe_id, rows);
+      }
+      const stepsByRecipe = new Map<string, string[]>();
+      for (const row of stepRows ?? []) {
+        const steps = stepsByRecipe.get(row.recipe_id) ?? [];
+        steps.push(row.instruction);
+        stepsByRecipe.set(row.recipe_id, steps);
+      }
+
       const validMealTypes = new Set(["breakfast", "lunch", "dinner", "snack"]);
-      const mapped: Recipe[] = data.map((row) => ({
-        id: row.id,
-        name: row.name,
-        description: row.description ?? "",
-        region: row.food_regions?.name ?? "",
-        state: row.states?.name ?? "",
-        cuisine: row.cuisines?.name ?? "",
-        foodType: row.food_type === "egg" || row.food_type === "non_vegetarian" ? row.food_type : "vegetarian",
-        mealTypes: (row.meal_types ?? []).filter((value): value is Recipe["mealTypes"][number] => validMealTypes.has(value)),
-        prepMinutes: row.prep_minutes ?? 0,
-        cookMinutes: row.cook_minutes ?? 0,
-        servings: row.servings ?? 2,
-        imageUrl: row.image_url ?? "",
-        tags: [],
-        ingredients: [],
-        steps: [],
-      }));
+      const mapped: Recipe[] = recipeRows.map((row) => {
+        const amounts = (ingredientsByRecipe.get(row.id) ?? []).flatMap((item) => {
+          const ingredient = ingredientById.get(item.ingredient_id);
+          if (!ingredient) return [];
+          return [{
+            ingredientId: ingredient.id,
+            name: ingredient.name,
+            category: ingredient.category,
+            quantity: item.quantity ?? 0,
+            unit: item.unit,
+          }];
+        });
+        return {
+          id: row.id,
+          name: row.name,
+          description: row.description ?? "",
+          region: row.food_regions?.name ?? "",
+          state: row.states?.name ?? "",
+          cuisine: row.cuisines?.name ?? "",
+          foodType: row.food_type === "egg" || row.food_type === "non_vegetarian" ? row.food_type : "vegetarian",
+          mealTypes: (row.meal_types ?? []).filter((value): value is Recipe["mealTypes"][number] => validMealTypes.has(value)),
+          prepMinutes: row.prep_minutes ?? 0,
+          cookMinutes: row.cook_minutes ?? 0,
+          servings: row.servings ?? 2,
+          imageUrl: row.image_url ?? "",
+          tags: [],
+          ingredients: amounts.map((item) => item.name),
+          ingredientAmounts: amounts,
+          steps: stepsByRecipe.get(row.id) ?? [],
+        };
+      });
       setRecipes(mapped);
       setConnectedContent(true);
     }
-    void loadRecipes();
+    void loadRecipes().catch((error) => console.warn("Unable to load ThaliNest recipe catalogue:", error));
     return () => { active = false; };
   }, []);
 
@@ -253,18 +313,158 @@ function App() {
   }, [recipes, search, preferences]);
 
   const savedRecipes = recipes.filter((recipe) => savedIds.includes(recipe.id));
-  const itemsToBuy = groceryItems.length - checkedGroceries.length;
+  const itemsToBuy = shoppingItems.filter((item) => !item.isPurchased && item.quantity > 0).length;
 
   function notify(message: string) { setToast(message); }
+
   function toggleSaved(id: string) {
     setSavedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
-  function toggleGrocery(id: string) {
-    setCheckedGroceries((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+
+  function updatePlanSlot(mealDate: string, mealSlot: MealSlot, recipeId: string) {
+    const next = planAssignments.filter((item) => !(item.mealDate === mealDate && item.mealSlot === mealSlot));
+    if (recipeId) {
+      const recipe = recipes.find((item) => item.id === recipeId);
+      if (!recipe) return;
+      next.push({ mealDate, mealSlot, recipeId, recipeName: recipe.name, servings: planServings });
+    }
+    next.sort((a, b) => a.mealDate.localeCompare(b.mealDate) || a.mealSlot.localeCompare(b.mealSlot));
+    setPlanAssignments(next);
+    if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(next));
+    setPlanError("");
   }
+
+  async function persistWeeklyPlan(): Promise<string> {
+    if (!supabase || !authUser) throw new Error("Sign in to save a plan across devices.");
+    const currentUser = authUser;
+    const assignments = planAssignments.map((item) => ({
+      meal_date: item.mealDate,
+      meal_slot: item.mealSlot,
+      recipe_id: item.recipeId,
+      servings: item.servings,
+    }));
+    const { data, error } = await supabase.rpc("save_weekly_meal_plan", {
+      p_start_date: planWeekStart,
+      p_end_date: addDaysISO(planWeekStart, 6),
+      p_servings: planServings,
+      p_assignments: assignments,
+    });
+    if (error) throw error;
+    setMealPlanId(data);
+    setPlanError("");
+    return data;
+  }
+
+  async function saveWeeklyPlan() {
+    if (!planAssignments.length) {
+      notify("Add at least one dish before saving your weekly plan.");
+      return;
+    }
+    setPlanSaving(true);
+    try {
+      if (authUser && supabase) {
+        await persistWeeklyPlan();
+        notify("Your weekly meal plan is saved to your account.");
+      } else {
+        localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(planAssignments));
+        notify("Your weekly plan is saved on this device. Sign in to sync it across devices.");
+      }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Unable to save the weekly plan.";
+      setPlanError(message);
+      notify(message);
+    } finally {
+      setPlanSaving(false);
+    }
+  }
+
+  async function loadShoppingList(listId: string) {
+    if (!supabase) return;
+    const client = supabase;
+    const { data: rows, error } = await client
+      .from("grocery_list_items")
+      .select("id,ingredient_id,custom_name,quantity,unit,category,is_purchased")
+      .eq("grocery_list_id", listId)
+      .order("category")
+      .order("id");
+    if (error) throw error;
+    const ids = [...new Set((rows ?? []).flatMap((row) => row.ingredient_id ? [row.ingredient_id] : []))];
+    const { data: names, error: namesError } = ids.length
+      ? await client.from("ingredients").select("id,name").in("id", ids)
+      : { data: [], error: null };
+    if (namesError) throw namesError;
+    const namesById = new Map((names ?? []).map((item) => [item.id, item.name]));
+    setShoppingItems((rows ?? []).map((row) => ({
+      id: row.id,
+      ingredientId: row.ingredient_id,
+      name: row.custom_name ?? (row.ingredient_id ? namesById.get(row.ingredient_id) : null) ?? "Ingredient",
+      category: row.category,
+      quantity: row.quantity ?? 0,
+      unit: row.unit ?? "",
+      isPurchased: row.is_purchased,
+      inPantry: row.quantity === 0,
+    })));
+    setShoppingListId(listId);
+    setGroceryError("");
+  }
+
+  async function createGroceryList() {
+    if (!planAssignments.length) {
+      setGroceryError("Add dishes to your weekly plan before calculating groceries.");
+      setActiveTab("plan");
+      return;
+    }
+    setGroceryLoading(true);
+    setGroceryError("");
+    try {
+      if (authUser && supabase) {
+        const planId = await persistWeeklyPlan();
+        const { data: listId, error } = await supabase.rpc("build_grocery_list_from_plan", { p_plan_id: planId });
+        if (error) throw error;
+        await loadShoppingList(listId);
+        notify("Grocery quantities calculated. Pantry stock has been deducted.");
+      } else {
+        const items = buildLocalGroceryItems(planAssignments, recipes, shoppingItems);
+        setShoppingItems(items);
+        setShoppingListId(null);
+        localStorage.setItem(shoppingKey, JSON.stringify(items));
+        notify("Grocery quantities calculated from your weekly plan.");
+      }
+      setActiveTab("shop");
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Unable to calculate the grocery list.";
+      setGroceryError(message);
+      notify(message);
+    } finally {
+      setGroceryLoading(false);
+    }
+  }
+
+  async function toggleGroceryItem(item: ShoppingItem) {
+    const nextPurchased = !item.isPurchased;
+    setShoppingItems((current) => current.map((row) => row.id === item.id ? { ...row, isPurchased: nextPurchased } : row));
+    if (authUser && supabase && shoppingListId && !item.id.startsWith("local:")) {
+      const { error } = await supabase.from("grocery_list_items").update({ is_purchased: nextPurchased }).eq("id", item.id);
+      if (error) {
+        setShoppingItems((current) => current.map((row) => row.id === item.id ? { ...row, isPurchased: item.isPurchased } : row));
+        notify("Could not update the saved grocery item. Please try again.");
+      }
+    } else {
+      const next = shoppingItems.map((row) => row.id === item.id ? { ...row, isPurchased: nextPurchased } : row);
+      localStorage.setItem(shoppingKey, JSON.stringify(next));
+    }
+  }
+
   function addToPlan(recipe: Recipe) {
-    setPlan((current) => current.map((day, index) => index === 0 ? { ...day, lunch: recipe.name } : day));
-    setSelectedRecipe(null); setActiveTab("plan"); notify(`${recipe.name} added to today's lunch.`);
+    const today = new Date();
+    const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const weekEnd = addDaysISO(planWeekStart, 6);
+    const mealDate = todayISO >= planWeekStart && todayISO <= weekEnd ? todayISO : planWeekStart;
+    const slot = (recipe.mealTypes.find((item) => item === "lunch" || item === "breakfast" || item === "dinner") ?? "lunch") as MealSlot;
+    updatePlanSlot(mealDate, slot, recipe.id);
+    setSelectedRecipe(null);
+    setActiveTab("plan");
+    notify(`${recipe.name} added to your weekly plan. Save the plan to sync it.`);
   }
 
   function renderRecipeCard(recipe: Recipe) {
