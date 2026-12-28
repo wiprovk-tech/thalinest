@@ -43,3 +43,10 @@
 - Added a unique index so the same user cannot create duplicate stock rows for one ingredient/unit.
 - Local grocery calculation now deducts matching pantry stock as well.
 - Database-backed recalculation continues to deduct pantry amounts on the server.
+
+## 2026-12-28 — Meal planner and sign-in experience
+- Replaced compact meal-slot dropdowns with photo-led breakfast, lunch and dinner cards.
+- Added a searchable dish gallery so each planned meal can be changed or cleared; regional and dietary matches appear first while all matching-slot recipes remain available.
+- Applied a consistent, larger, accessible dropdown treatment to food preferences, pantry and Explore filters without changing the approved type system.
+- Added Google OAuth and phone-number SMS OTP flows to Supabase Auth; retained email/password sign-in and sign-up.
+- Documented the external Google OAuth, SMS provider, redirect URL and India DLT setup required before enabling these providers in production.
