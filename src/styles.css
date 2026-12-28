@@ -26,7 +26,7 @@
 .sheet-backdrop{position:fixed;inset:0;z-index:40;background:#17171788;display:flex;align-items:flex-end;justify-content:center;padding:0 12px}.filter-sheet{width:min(100%,520px);max-height:88dvh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:12px 20px calc(20px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));animation:sheetIn .2s ease-out}@keyframes sheetIn{from{transform:translateY(25px);opacity:.6}to{transform:translateY(0);opacity:1}}.sheet-handle{height:4px;width:42px;background:#ddd;border-radius:99px;margin:0 auto 17px}.sheet-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.sheet-title h2{margin:4px 0 0;font-size:22px}.field-label{display:flex;flex-direction:column;gap:7px;font-size:11px;font-weight:700;margin:13px 0}.field-label select{height:45px;border:1px solid #e7e7e7;border-radius:10px;background:#fff;padding:0 12px;color:#333;font-size:12px}.sheet-actions{display:grid;grid-template-columns:.8fr 1.2fr;gap:9px;margin-top:20px}.sheet-footnote{font-size:10px;color:#999;text-align:center;line-height:1.5}
 .recipe-backdrop{align-items:center;overflow:auto;padding:18px}.recipe-modal{width:min(100%,540px);max-height:92dvh;overflow:auto;background:#fff;border-radius:20px;position:relative}.modal-close{position:absolute;right:12px;top:12px;background:#ffffffed;z-index:1}.modal-image{width:100%;height:230px;object-fit:cover;display:block}.modal-body{padding:20px}.modal-body h2{font-size:24px;margin:5px 0 8px}.modal-body>p{font-size:12px;color:#777;line-height:1.6}.recipe-facts{display:flex;gap:15px;margin:14px 0;color:#666;font-size:11px}.recipe-facts span{display:flex;align-items:center;gap:6px}.modal-body h3{font-size:14px;margin:18px 0 8px}.ingredient-list,.steps-list{padding-left:19px;color:#555;font-size:12px;line-height:1.8}.steps-list li{padding-left:3px;margin-bottom:5px}
 .toast{position:fixed;z-index:60;bottom:95px;left:50%;transform:translateX(-50%);background:#242424;color:#fff;padding:12px 16px;border-radius:12px;font-size:11px;box-shadow:0 8px 30px #0002;max-width:min(90vw,430px);text-align:center}.connection-note{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #eee;border-radius:999px;padding:7px 12px;color:#777;font-size:9px;white-space:nowrap;box-shadow:0 4px 20px #0000000c;z-index:10}
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;height:calc(70px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));display:flex;justify-content:center;gap:clamp(18px,8vw,72px);align-items:center;background:#fff;border-top:1px solid #ececec;padding:0 16px var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));z-index:25}.bottom-nav button{border:0;background:none;color:#888;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:48px;font-size:9px}.bottom-nav button.nav-active{color:var(--red);font-weight:700}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;height:calc(70px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));display:flex;justify-content:center;gap:clamp(10px,4.5vw,48px);align-items:center;background:#fff;border-top:1px solid #ececec;padding:0 12px var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));z-index:25}.bottom-nav button{border:0;background:none;color:#888;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:42px;font-size:9px}.bottom-nav button.nav-active{color:var(--red);font-weight:700}
 @media(min-width:900px){.bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(620px,90vw);border:1px solid #eee;border-bottom:0;border-radius:18px 18px 0 0}.app-shell{padding-bottom:100px}}
 @media(max-width:760px){.topbar{height:60px;padding:0 15px}.main-content{padding:17px 14px 30px}.hero{grid-template-columns:1fr;padding:23px;gap:18px;border-radius:19px}.hero h1{font-size:40px}.hero-photo{min-height:170px}.category-grid{grid-template-columns:repeat(2,1fr);gap:9px}.category-card{height:143px}.region-grid{grid-template-columns:repeat(2,1fr)}.recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.recipe-image-button{height:125px}.recipe-card-body{padding:9px}.recipe-name{font-size:11px}.recipe-description{font-size:10px;min-height:45px}.section-heading h2{font-size:19px}.planner-day{grid-template-columns:48px 1fr;padding:9px;gap:7px}.day-meals{grid-template-columns:1fr;gap:7px}.day-meal{display:grid;grid-template-columns:65px 1fr 26px;align-items:center;border-left:0;border-bottom:1px solid #f0f0f0;padding:0 0 7px;gap:7px}.day-meal:last-child{border-bottom:0;padding-bottom:0}.day-meal .icon-button{margin:0}.meal-slot{font-size:8px}.day-meal strong{font-size:10px}.page-title-row h1{font-size:26px}.preference-strip{gap:9px;padding:12px}.preference-icon{width:34px;height:34px}.change-link{font-size:10px}.location-pill{font-size:10px;padding:8px 9px}.connection-note{bottom:72px;max-width:90vw;overflow:hidden;text-overflow:ellipsis}.toast{bottom:90px}}
 @media(max-width:380px){.hero h1{font-size:35px}.recipe-grid{grid-template-columns:1fr}.recipe-image-button{height:175px}.location-pill span{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.provider-grid{gap:6px}.provider-card{padding:10px 4px}}
@@ -125,3 +125,82 @@
 .planner-recommendation-note .text-action{font-size:10px}
 .meal-suggested{color:var(--red)!important;font-weight:700}
 @media(max-width:760px){.planner-recommendation-note{align-items:flex-start}.planner-recommendation-note .text-action{margin-left:27px}}
+
+/* India-wide regional food atlas */
+.food-atlas{max-width:1040px}
+.food-atlas-hero{padding:28px 30px;border-radius:22px;background:#fff;border:1px solid #eee;margin-bottom:15px}
+.food-atlas-hero h1{font-size:clamp(29px,4vw,40px);letter-spacing:-1.4px;line-height:1.1;margin:9px 0}
+.food-atlas-hero h1 em{font-family:'Playfair Display',serif;color:var(--red);font-weight:600}
+.food-atlas-hero p{font-size:12px;color:#777;line-height:1.6;max-width:610px;margin:0}
+.food-atlas-stats{display:flex;gap:22px;flex-wrap:wrap;margin-top:20px}
+.food-atlas-stats span{font-size:10px;color:#888;display:flex;gap:5px;align-items:baseline}
+.food-atlas-stats strong{font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+.food-atlas-note{display:flex;flex-direction:column;gap:5px;background:#fff8f1;border:1px solid #f3e6d7;border-radius:12px;padding:12px 14px;margin:14px 0;color:#785b38}
+.food-atlas-note strong{font-size:11px;color:#63472c}
+.food-atlas-note span{font-size:10px;line-height:1.55}
+.food-atlas-tools{display:flex;flex-direction:column;gap:10px;margin:15px 0}
+.food-atlas-search{height:44px;border:1px solid #e9e9e9;border-radius:11px;background:#fff;display:flex;align-items:center;gap:10px;padding:0 12px;color:#999}
+.food-atlas-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:12px;color:#222}
+.food-atlas-search button{border:0;border-radius:50%;width:27px;height:27px;display:grid;place-items:center;background:#f5f5f5;color:#777}
+.food-atlas-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.food-atlas-filters label{display:flex;flex-direction:column;gap:5px;font-size:9px;color:#888;font-weight:700}
+.food-atlas-filters select{height:38px;border:1px solid #e8e8e8;border-radius:9px;background:#fff;color:#333;padding:0 9px;font-size:11px;min-width:0}
+.food-atlas-category-row{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
+.food-category-chip{flex-shrink:0;border:1px solid #ececec;border-radius:999px;background:#fff;color:#666;padding:8px 11px;font-size:10px;display:flex;align-items:center;gap:6px}
+.food-category-chip.is-selected{background:var(--soft);border-color:#f0d6d8;color:var(--red);font-weight:700}
+.food-atlas-meals{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:9px 0 14px}
+.food-atlas-meals>span{font-size:10px;color:#888;font-weight:700;margin-right:3px}
+.food-atlas-meals button{border:1px solid #ececec;border-radius:999px;background:#fff;color:#666;padding:6px 10px;font-size:10px}
+.food-atlas-meals button.is-selected{border-color:#f0d6d8;background:var(--soft);color:var(--red);font-weight:700}
+.food-atlas-results-heading{display:flex;justify-content:space-between;align-items:center;margin:12px 0;gap:10px}
+.food-atlas-results-heading>div{display:flex;flex-direction:column;gap:3px}
+.food-atlas-results-heading strong{font-size:13px}
+.food-atlas-results-heading span{font-size:10px;color:#888}
+.food-atlas-results-heading button{border:0;background:none;color:var(--red);font-size:10px;font-weight:700}
+.food-atlas-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.food-atlas-card{min-width:0;text-align:left;border:1px solid #eee;border-radius:15px;background:#fff;padding:14px;display:flex;flex-direction:column;align-items:flex-start;color:#222;transition:border-color .18s,transform .18s}
+.food-atlas-card:hover{border-color:#e8c3c6;transform:translateY(-2px)}
+.food-atlas-card-top{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:11px}
+.food-atlas-emoji{width:39px;height:39px;border-radius:12px;display:grid;place-items:center;background:#fff5f2;font-size:20px}
+.food-type{font-size:9px;font-weight:700;border-radius:999px;padding:5px 7px}
+.food-veg{color:#39794a;background:#eff8f0}
+.food-nonveg{color:#9b4e31;background:#fff1e9}
+.food-atlas-card>strong{font-size:13px;line-height:1.35}
+.food-atlas-local{font-size:10px;color:#999;margin-top:3px}
+.food-atlas-card-description{font-size:10px;color:#777;line-height:1.55;margin:8px 0;min-height:47px}
+.food-atlas-card-meta{font-size:10px;color:#555;font-weight:700;margin-top:auto}
+.food-atlas-card-meta i{font-style:normal;color:#bbb;margin:0 3px}
+.food-atlas-card-footer{display:flex;justify-content:space-between;gap:7px;align-items:center;width:100%;border-top:1px solid #f1f1f1;margin-top:10px;padding-top:9px}
+.food-atlas-card-footer span:first-child{font-size:9px;color:var(--red);font-weight:700}
+.food-atlas-card-footer span:last-child{font-size:9px;color:#999;text-align:right}
+.food-atlas-backdrop{z-index:60;padding:18px}
+.food-atlas-detail{width:min(520px,100%);max-height:88vh;overflow-y:auto;background:#fff;border-radius:20px;padding:25px;position:relative;box-shadow:0 18px 65px #0002}
+.food-atlas-detail-close{position:absolute;right:14px;top:14px}
+.food-atlas-detail-icon{width:52px;height:52px;border-radius:15px;background:#fff5f2;display:grid;place-items:center;font-size:26px;margin-bottom:17px}
+.food-atlas-detail h2{font-size:25px;letter-spacing:-.6px;margin:8px 0 2px}
+.food-atlas-detail-local{font-size:12px;color:#999;margin:0}
+.food-atlas-detail-description{font-size:12px;color:#666;line-height:1.65;margin:13px 0}
+.food-atlas-detail-tags{display:flex;gap:6px;flex-wrap:wrap;margin:13px 0 20px}
+.food-atlas-detail-tags span{background:#f7f7f7;border-radius:999px;padding:6px 9px;font-size:9px;color:#666}
+.food-atlas-detail h3{font-size:12px;margin:17px 0 9px}
+.food-atlas-ingredients{display:flex;gap:7px;flex-wrap:wrap}
+.food-atlas-ingredients span{background:#fff5f6;color:#9c3c46;border-radius:8px;padding:7px 9px;font-size:10px}
+.food-atlas-method{font-size:11px;color:#666;line-height:1.5}
+.food-atlas-source{border-top:1px solid #eee;margin-top:20px;padding-top:12px;display:flex;flex-direction:column;gap:5px}
+.food-atlas-source>span{font-size:9px;color:#9b6c36;font-weight:700}
+.food-atlas-source small{font-size:10px;color:#888;line-height:1.45}
+.food-atlas-source a{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--red);font-weight:700;text-decoration:none;margin-top:3px}
+@media(max-width:760px){
+  .food-atlas-hero{padding:22px 18px}
+  .food-atlas-filters{grid-template-columns:1fr 1fr}
+  .food-atlas-filters label:last-child{grid-column:1/-1}
+  .food-atlas-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .food-atlas-card{padding:11px}
+  .food-atlas-card-description{min-height:66px}
+  .food-atlas-card-footer{flex-direction:column;align-items:flex-start}
+  .food-atlas-card-footer span:last-child{text-align:left}
+  .food-atlas-detail{padding:22px 18px}
+  .bottom-nav{gap:clamp(8px,3.5vw,28px)}
+  .bottom-nav button{min-width:40px}
+}
+@media(max-width:370px){.food-atlas-grid{grid-template-columns:1fr}}
