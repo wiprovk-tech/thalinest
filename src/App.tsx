@@ -54,13 +54,23 @@ function App() {
         .select("id,name,description,image_url,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)")
         .eq("is_published", true).limit(40);
       if (!active || error || !data?.length) return;
-      const mapped: Recipe[] = data.map((row: any) => ({
-        id: row.id, name: row.name, description: row.description ?? "",
-        region: row.food_regions?.name ?? "", state: row.states?.name ?? "",
-        cuisine: row.cuisines?.name ?? "", foodType: row.food_type,
-        mealTypes: row.meal_types ?? [], prepMinutes: row.prep_minutes ?? 0,
-        cookMinutes: row.cook_minutes ?? 0, servings: row.servings ?? 2,
-        imageUrl: row.image_url ?? "", tags: [], ingredients: [], steps: []
+      const validMealTypes = new Set(["breakfast", "lunch", "dinner", "snack"]);
+      const mapped: Recipe[] = data.map((row) => ({
+        id: row.id,
+        name: row.name,
+        description: row.description ?? "",
+        region: row.food_regions?.name ?? "",
+        state: row.states?.name ?? "",
+        cuisine: row.cuisines?.name ?? "",
+        foodType: row.food_type === "egg" || row.food_type === "non_vegetarian" ? row.food_type : "vegetarian",
+        mealTypes: (row.meal_types ?? []).filter((value): value is Recipe["mealTypes"][number] => validMealTypes.has(value)),
+        prepMinutes: row.prep_minutes ?? 0,
+        cookMinutes: row.cook_minutes ?? 0,
+        servings: row.servings ?? 2,
+        imageUrl: row.image_url ?? "",
+        tags: [],
+        ingredients: [],
+        steps: [],
       }));
       setRecipes(mapped);
       setConnectedContent(true);
