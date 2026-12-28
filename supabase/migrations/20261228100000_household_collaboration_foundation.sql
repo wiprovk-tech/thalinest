@@ -197,9 +197,10 @@ begin
     raise exception 'Sign in to accept this invitation' using errcode = '28000';
   end if;
   select lower(u.email) into v_email
-  from auth.users u where u.id = v_user_id;
+  from auth.users u
+  where u.id = v_user_id and u.email_confirmed_at is not null;
   if v_email is null then
-    raise exception 'A verified account email is required' using errcode = '42501';
+    raise exception 'Confirm your account email before accepting a household invitation' using errcode = '42501';
   end if;
 
   select hi.household_id, hi.role into v_household_id, v_invitation_role
