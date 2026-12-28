@@ -35,3 +35,6 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://xswntgjcbcnyrrhxlatg.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_PiH9_XeBaIVA1QXVUdEI5A_TSo09as1
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
+          VITE_GOOGLE_OAUTH_ENABLED: ${{ vars.VITE_GOOGLE_OAUTH_ENABLED || 'false' }}
+          VITE_PHONE_OTP_ENABLED: ${{ vars.VITE_PHONE_OTP_ENABLED || 'false' }}
