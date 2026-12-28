@@ -258,7 +258,8 @@ function App() {
         if (active) {
           setMealPlanId(planRow.id);
           setPlanServings(planRow.servings);
-          setPlanAssignments(assignments);
+          const refreshedSuggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planRow.servings);
+          setPlanAssignments(mergeDailyMealSuggestions(assignments, refreshedSuggestions));
         }
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : "Unable to load your saved weekly plan.";
