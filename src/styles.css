@@ -1201,3 +1201,8 @@ small,.eyebrow,.muted-eyebrow { font-size:var(--text-xs); }
 .recipe-review-status{display:inline-flex;margin-top:5px;padding:4px 7px;border-radius:999px;background:#fff5e8;color:#83551e;font-size:9px;font-weight:700;letter-spacing:.01em}
 
 .planner-diversity-note{margin:0 0 14px;padding:10px 12px;border-left:3px solid var(--red);background:#fff;color:#746b65;font-size:11px;line-height:1.5;border-radius:0 9px 9px 0}
+
+.recipe-image-fallback{height:100%;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#f7eee3,#f1e0d3);color:#8c5946}
+.recipe-image-fallback small{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.recipe-modal-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(135deg,#f7eee3,#f1e0d3);color:#8c5946}
+.recipe-modal-placeholder span{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
