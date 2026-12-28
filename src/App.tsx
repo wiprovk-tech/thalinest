@@ -708,6 +708,7 @@ function App() {
               <label className="planner-servings"><span>For</span><input type="number" min="1" max="100" value={planServings} aria-label="Household servings" onChange={(event) => { const nextServings = Math.min(100, Math.max(1, Number(event.target.value) || 1)); setPlanServings(nextServings); const nextAssignments = planAssignments.map((item) => ({ ...item, servings: nextServings })); setPlanAssignments(nextAssignments); if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(nextAssignments)); }} /><span>people</span></label>
             </div>
           </header>
+          {preferences.region && <p className="planner-diversity-note">Starting with {preferences.region} dishes. To keep your week varied, suggestions may expand to other Indian regions when the local meal choices run out.</p>}
           {planError && <p className="form-message form-error" role="alert">{planError}</p>}
           {planLoading ? <div className="empty-state planner-loading"><CalendarDays size={24}/><strong>Setting your table</strong><span>Loading the meals in your week.</span></div> : <>
             <nav className="planner-day-strip" aria-label="Choose a day">{weekDays.map((day) => {
