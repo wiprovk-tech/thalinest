@@ -14,8 +14,6 @@ interface AccountDialogProps {
 }
 
 type AccountMode = "signin" | "signup";
-type SignInMethod = "phone" | "email";
-
 
 function withAuthTimeout<T>(request: Promise<T>, message: string, timeoutMs = 20000): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -38,24 +36,16 @@ function isProviderDisabled(caught: unknown): boolean {
 
 export default function AccountDialog({ open, user, callbackError = "", onClose, onOpenHousehold }: AccountDialogProps) {
   const [mode, setMode] = useState<AccountMode>("signin");
-  const [method, setMethod] = useState<SignInMethod>("email");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [phone, setPhone] = useState("+91");
-  const [otp, setOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [providerSettingsLoading, setProviderSettingsLoading] = useState(true);
   const [googleAvailable, setGoogleAvailable] = useState(false);
-  const [phoneAvailable, setPhoneAvailable] = useState(false);
   const [providerSettingsError, setProviderSettingsError] = useState("");
-  const [resendCooldown, setResendCooldown] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const phoneUnavailable = providerSettingsLoading || !phoneAvailable;
-  const normalisedPhone = phone.trim().replace(/[^\d+]/g, "");
 
   useEffect(() => {
     if (!open || user || !isSupabaseConfigured) return;
@@ -66,12 +56,10 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
       .then((availability) => {
         if (!active) return;
         setGoogleAvailable(availability.google);
-        setPhoneAvailable(availability.phone);
       })
       .catch((caught) => {
         if (!active) return;
         setGoogleAvailable(false);
-        setPhoneAvailable(false);
         setProviderSettingsError(errorMessage(caught, "Unable to check Supabase sign-in settings."));
       })
       .finally(() => {
@@ -79,12 +67,6 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
       });
     return () => { active = false; };
   }, [open, user]);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = window.setTimeout(() => setResendCooldown((current) => Math.max(0, current - 1)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [resendCooldown]);
 
   useEffect(() => {
     if (open && callbackError) {
@@ -153,78 +135,6 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
         setError(errorMessage(caught, "Unable to start Google sign-in."));
       }
       setMessage("");
-      setBusy(false);
-    }
-  }
-
-  async function sendPhoneOtp() {
-    resetFeedback();
-    if (!phoneAvailable) {
-      setError("Phone OTP is not enabled in Supabase. Enable Phone sign-in and configure Twilio Verify under Authentication → Sign In / Providers.");
-      return;
-    }
-    if (!supabase) {
-      setError("Supabase is not configured for this environment yet.");
-      return;
-    }
-    if (!/^\+[1-9]\d{7,14}$/.test(normalisedPhone)) {
-      setError("Enter a valid number with its country code, for example +91 98765 43210.");
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const { error: otpError } = await withAuthTimeout(
-        supabase.auth.signInWithOtp({ phone: normalisedPhone }),
-        "SMS delivery did not respond. Check the connection and SMS provider settings.",
-      );
-      if (otpError) throw otpError;
-      setPhone(normalisedPhone);
-      setOtpSent(true);
-      setOtp("");
-      setResendCooldown(60);
-      setMessage("A verification code has been requested for " + normalisedPhone + ".");
-    } catch (caught) {
-      if (isProviderDisabled(caught)) {
-        setPhoneAvailable(false);
-        setError("Phone sign-in is disabled in the connected Supabase project. No SMS was sent. Enable Phone and configure Twilio Verify in Supabase Authentication → Sign In / Providers.");
-      } else {
-        setError(errorMessage(caught, "Unable to send the verification code."));
-      }
-      setMessage("");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleSendOtp(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    await sendPhoneOtp();
-  }
-
-  async function handleVerifyOtp(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    resetFeedback();
-    if (!supabase) {
-      setError("Supabase is not configured for this environment yet.");
-      return;
-    }
-    if (!/^\d{6}$/.test(otp.trim())) {
-      setError("Enter the six-digit code sent to your phone.");
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const { error: verifyError } = await withAuthTimeout(
-        supabase.auth.verifyOtp({ phone: normalisedPhone, token: otp.trim(), type: "sms" }),
-        "Code verification did not respond. Please try again.",
-      );
-      if (verifyError) throw verifyError;
-      onClose();
-    } catch (caught) {
-      setError(errorMessage(caught, "That code could not be verified. Try again."));
-    } finally {
       setBusy(false);
     }
   }
@@ -331,7 +241,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
             )}
 
             {providerSettingsLoading && isSupabaseConfigured && (
-              <p className="auth-provider-unavailable" role="status">Checking available sign-in methods…</p>
+              <p className="auth-provider-unavailable" role="status">Checking sign-in options…</p>
             )}
             {!providerSettingsLoading && providerSettingsError && (
               <p className="auth-provider-unavailable" role="status">{providerSettingsError}</p>
@@ -340,40 +250,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
               <p className="auth-provider-unavailable" role="status">Google sign-in is not enabled in Supabase yet. Email and password sign-in remain available.</p>
             )}
 
-            {mode === "signin" && (
-              <div className="auth-method-switch" role="tablist" aria-label="Sign-in method">
-                <button type="button" role="tab" aria-selected={method === "email"} className={method === "email" ? "is-active" : ""} onClick={() => { setMethod("email"); resetFeedback(); }}>Email &amp; password</button>
-                <button type="button" role="tab" aria-selected={method === "phone"} className={method === "phone" ? "is-active" : ""} onClick={() => { setMethod("phone"); resetFeedback(); }} disabled={phoneUnavailable}>Phone OTP</button>
-              </div>
-            )}
-            {mode === "signin" && !providerSettingsLoading && !phoneAvailable && (
-              <p className="auth-provider-unavailable" role="status">Phone OTP is not ready. Enable Phone in Supabase Authentication → Sign In / Providers and configure Twilio Verify as the SMS provider.</p>
-            )}
-
-            {mode === "signin" && method === "phone" ? (
-              <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="auth-phone-form">
-                <label className="field-label" htmlFor="thalinest-phone">Mobile number</label>
-                <input id="thalinest-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" disabled={otpSent} required />
-                {phoneUnavailable && <p className="auth-phone-help">{providerSettingsLoading ? "Checking phone verification availability…" : "SMS OTP is unavailable until Phone auth and Twilio Verify are configured in Supabase."}</p>}
-                {otpSent && (
-                  <>
-                    <label className="field-label" htmlFor="thalinest-otp">6-digit verification code</label>
-                    <input id="thalinest-otp" type="text" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="Enter the code" required />
-                  </>
-                )}
-                {error && <p className="auth-error-note" role="alert">{error}</p>}
-                {message && <p className="auth-success-note" role="status">{message}</p>}
-                <button className="button button-primary full-button" type="submit" disabled={busy || !isSupabaseConfigured || phoneUnavailable}>
-                  {busy ? <LoaderCircle className="spin" size={16} /> : null}
-                  {otpSent ? "Verify & sign in" : "Send OTP"}
-                  {!busy && <ArrowRight size={16} />}
-                </button>
-                {otpSent && <div className="auth-phone-actions">
-                  <button type="button" onClick={() => { setOtpSent(false); setOtp(""); setResendCooldown(0); resetFeedback(); }}>Change number</button>
-                  <button type="button" onClick={() => void sendPhoneOtp()} disabled={busy || resendCooldown > 0}>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</button>
-                </div>}
-              </form>
-            ) : mode === "signin" ? (
+            {mode === "signin" ? (
               <form onSubmit={handleEmailSubmit} className="account-form auth-form">
                 <label className="field-label" htmlFor="thalinest-email">Email address
                   <input id="thalinest-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="you@example.com" />
@@ -409,7 +286,7 @@ export default function AccountDialog({ open, user, callbackError = "", onClose,
             {mode === "signin" && <button type="button" className="account-household-link" onClick={onOpenHousehold}><UserRound size={15}/> Household</button>}
             <p className="auth-account-link">
               {mode === "signin" ? "New to ThaliNest?" : "Already have an account?"}{" "}
-              <button type="button" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setMethod("email"); setOtpSent(false); setOtp(""); resetFeedback(); }}>
+              <button type="button" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); resetFeedback(); }}>
                 {mode === "signin" ? "Create an account with email" : "Sign in"}
               </button>
             </p>
