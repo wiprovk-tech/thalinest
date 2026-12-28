@@ -12,7 +12,7 @@ import AccountDialog from "./components/AccountDialog";
 import FoodAtlas from "./components/FoodAtlas";
 import HouseholdPanel from "./components/HouseholdPanel";
 import { demoRecipes, type Recipe } from "./data/recipes";
-import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDayLabel, getMondayISO, mergeDailyMealSuggestions, toLocalISODate, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
+import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDayLabel, getMondayISO, mergeDailyMealSuggestions, selectDailyFeaturedRecipes, toLocalISODate, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "explore" | "plan" | "shop" | "saved" | "household";
@@ -88,6 +88,7 @@ function App() {
   const [regionPreferenceManual, setRegionPreferenceManual] = useState(() => readStorage(manualRegionKey, false));
   const [filterOpen, setFilterOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [showAllRecipes, setShowAllRecipes] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>(() => readStorage(savedKey, []));
   const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>(() => readStorage(shoppingKey, []));
   const [shoppingListId, setShoppingListId] = useState<string | null>(null);
@@ -494,6 +495,7 @@ function App() {
       return matchesSearch && matchesRegion && matchesCuisine && matchesFood;
     });
   }, [recipes, search, preferences]);
+  const featuredRecipes = useMemo(() => selectDailyFeaturedRecipes(filteredRecipes, 6, recommendationDay), [filteredRecipes, recommendationDay]);
   const savedRecipes = recipes.filter((recipe) => savedIds.includes(recipe.id));
   const itemsToBuy = shoppingItems.filter((item) => !item.isPurchased && item.quantity > 0).length;
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, index) => { const isoDate = addDaysISO(planWeekStart, index); return { isoDate, ...formatDayLabel(isoDate) }; }), [planWeekStart]);
@@ -747,9 +749,10 @@ function App() {
           </section>
 
           <section className="section-block">
-            <div className="section-heading"><div><span className="eyebrow muted-eyebrow">A GOOD PLACE TO START</span><h2>{preferences.region ? "Picked for your taste" : "Published home-style recipes"}</h2></div><button className="text-action" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Filters <SlidersHorizontal size={15} /></button></div>
+            <div className="section-heading"><div><span className="eyebrow muted-eyebrow">{filteredRecipes.length} COOKABLE GUIDES · {new Set(filteredRecipes.map((recipe) => recipe.state).filter(Boolean)).size} STATES</span><h2>{preferences.region ? "Picked for your taste" : "A fresh taste of India"}</h2></div><button className="text-action" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Filters <SlidersHorizontal size={15} /></button></div>
             <label className="recipe-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search dishes, ingredients or cuisines" aria-label="Search dishes, ingredients or cuisines" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={16} /></button>}</label>
-            <div className="recipe-grid">{filteredRecipes.slice(0, 6).map(renderRecipeCard)}{!filteredRecipes.length && <div className="empty-state"><Utensils size={28} /><strong>No dishes found</strong><span>Try clearing one of your filters.</span><button className="button button-primary" onClick={() => setPreferences(initialPreferences)}>Clear filters</button></div>}</div>
+            <div className="recipe-grid">{(showAllRecipes || search.trim() ? filteredRecipes : featuredRecipes).map(renderRecipeCard)}{!filteredRecipes.length && <div className="empty-state"><Utensils size={28} /><strong>No dishes found</strong><span>Try clearing one of your filters.</span><button className="button button-primary" onClick={() => setPreferences(initialPreferences)}>Clear filters</button></div>}</div>
+            {!search.trim() && filteredRecipes.length > 6 && <div className="recipe-catalogue-actions"><button className="text-action" onClick={() => setShowAllRecipes((current) => !current)}>{showAllRecipes ? "Show a fresh daily mix" : `Browse all ${filteredRecipes.length} recipes`} <ArrowRight size={14} /></button></div> }
           </section>
         </>}
 
