@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   ArrowRight, Bookmark, CalendarDays, Check, ChefHat, ChevronDown, Clock3,
-  Heart, Home, MapPin, Plus, ShoppingBasket, ShoppingCart, SlidersHorizontal,
+  Heart, Home, MapPin, Plus, Search, ShoppingBasket, ShoppingCart, SlidersHorizontal,
   Sparkles, Utensils, UserRound, X
 } from "lucide-react";
 import { demoRecipes, defaultMealPlan, groceryItems, type Recipe } from "./data/recipes";
@@ -11,6 +11,9 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "plan" | "shop" | "saved";
 type Preference = { region: string; state: string; cuisine: string; foodType: string };
+type RegionOption = { id: number; name: string; slug: string; sort_order: number };
+type StateOption = { id: number; name: string; slug: string; region_id: number; sort_order: number };
+type CuisineOption = { id: number; name: string; slug: string; state_id: number | null; city_id: number | null };
 const preferenceKey = "thalinest.preferences.v1";
 const savedKey = "thalinest.savedRecipes.v1";
 const groceryKey = "thalinest.groceryChecked.v1";
@@ -20,7 +23,9 @@ const regionCards = [
   { name: "North Indian", image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=700&q=80" },
   { name: "South Indian", image: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=700&q=80" },
   { name: "West Indian", image: "https://images.unsplash.com/photo-1606491956689-2ea866880c84?auto=format&fit=crop&w=700&q=80" },
-  { name: "East Indian", image: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=700&q=80" }
+  { name: "East Indian", image: "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=700&q=80" },
+  { name: "Central Indian", image: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80" },
+  { name: "Northeast Indian", image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=700&q=80" }
 ];
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -45,6 +50,25 @@ function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [profileReady, setProfileReady] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [regionOptions, setRegionOptions] = useState<RegionOption[]>([]);
+  const [stateOptions, setStateOptions] = useState<StateOption[]>([]);
+  const [cuisineOptions, setCuisineOptions] = useState<CuisineOption[]>([]);
+
+  const regionNames = regionOptions.length ? regionOptions.map((item) => item.name) : regionCards.map((item) => item.name);
+  const selectedRegionId = regionOptions.find((item) => item.name === draftPreferences.region)?.id;
+  const regionStateOptions = stateOptions.filter((item) => !selectedRegionId || item.region_id === selectedRegionId);
+  const stateNames = stateOptions.length
+    ? regionStateOptions.map((item) => item.name)
+    : ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"];
+  const selectedStateId = stateOptions.find((item) => item.name === draftPreferences.state)?.id;
+  const visibleCuisines = cuisineOptions.filter((item) => {
+    if (selectedStateId) return item.state_id === selectedStateId;
+    if (selectedRegionId) return regionStateOptions.some((state) => state.id === item.state_id);
+    return true;
+  });
+  const cuisineNames = cuisineOptions.length
+    ? visibleCuisines.map((item) => item.name)
+    : ["Hyderabadi", "Mysorean", "Mangalorean", "Udupi", "Coorg", "Chettinad", "Kongunadu", "Tamil", "Malabar", "Punjabi", "Awadhi", "Bengali", "Maharashtrian", "Gujarati", "Goan"];
 
   useEffect(() => localStorage.setItem(preferenceKey, JSON.stringify(preferences)), [preferences]);
   useEffect(() => localStorage.setItem(savedKey, JSON.stringify(savedIds)), [savedIds]);
@@ -155,6 +179,27 @@ function App() {
   }, [authUser, profileReady, preferences]);
 
   useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    async function loadTaxonomy() {
+      const [regionsResult, statesResult, cuisinesResult] = await Promise.all([
+        supabase.from("food_regions").select("id,name,slug,sort_order").eq("is_active", true).order("sort_order"),
+        supabase.from("states").select("id,name,slug,region_id,sort_order").eq("is_active", true).order("sort_order"),
+        supabase.from("cuisines").select("id,name,slug,state_id,city_id").eq("is_active", true).order("name"),
+      ]);
+      if (!active) return;
+      if (regionsResult.error) console.warn("Unable to load food regions:", regionsResult.error);
+      if (statesResult.error) console.warn("Unable to load states:", statesResult.error);
+      if (cuisinesResult.error) console.warn("Unable to load cuisines:", cuisinesResult.error);
+      if (regionsResult.data) setRegionOptions(regionsResult.data);
+      if (statesResult.data) setStateOptions(statesResult.data);
+      if (cuisinesResult.data) setCuisineOptions(cuisinesResult.data);
+    }
+    void loadTaxonomy().catch((error) => console.warn("Unable to load ThaliNest taxonomy:", error));
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     async function loadRecipes() {
       if (!supabase) return;
@@ -197,7 +242,7 @@ function App() {
   const filteredRecipes = useMemo(() => {
     const q = search.trim().toLowerCase();
     return recipes.filter((recipe) => {
-      const matchesSearch = !q || [recipe.name, recipe.state, recipe.cuisine, recipe.description].join(" ").toLowerCase().includes(q);
+      const matchesSearch = !q || [recipe.name, recipe.state, recipe.cuisine, recipe.description, ...recipe.ingredients].join(" ").toLowerCase().includes(q);
       const matchesRegion = !preferences.region || recipe.region === preferences.region;
       const matchesState = !preferences.state || recipe.state === preferences.state;
       const matchesCuisine = !preferences.cuisine || recipe.cuisine === preferences.cuisine;
@@ -320,6 +365,11 @@ function App() {
               <div><span className="eyebrow muted-eyebrow">A GOOD PLACE TO START</span><h2>{preferences.region || preferences.state ? "Picked for your taste" : "Popular home-style dishes"}</h2></div>
               <button className="text-action" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>Filters <SlidersHorizontal size={15} /></button>
             </div>
+            <label className="recipe-search">
+              <Search size={17} />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search dishes, ingredients or cuisines" aria-label="Search dishes, ingredients or cuisines" />
+              {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={16} /></button>}
+            </label>
             <div className="recipe-grid">
               {filteredRecipes.slice(0, 6).map(renderRecipeCard)}
               {!filteredRecipes.length && <div className="empty-state"><Utensils size={28} /><strong>No dishes found</strong><span>Try clearing one of your filters.</span><button className="button button-primary" onClick={() => setPreferences(initialPreferences)}>Clear filters</button></div>}
@@ -391,9 +441,20 @@ function App() {
         <section className="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title" onClick={(event) => event.stopPropagation()}>
           <div className="sheet-handle"/>
           <div className="sheet-title"><div><span className="eyebrow muted-eyebrow">PERSONALISE DISCOVERY</span><h2 id="filter-title">Food preferences</h2></div><button className="icon-button" onClick={() => setFilterOpen(false)} aria-label="Close"><X size={20}/></button></div>
-          <label className="field-label">Food region<select value={draftPreferences.region} onChange={(e) => setDraftPreferences((p) => ({ ...p, region: e.target.value, state: "", cuisine: "" }))}><option value="">All India</option>{["North Indian","South Indian","East Indian","West Indian","Central Indian","Northeast Indian"].map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className="field-label">State<select value={draftPreferences.state} onChange={(e) => setDraftPreferences((p) => ({ ...p, state: e.target.value, cuisine: "" }))}><option value="">Any state</option>{["Karnataka","Tamil Nadu","Telangana","Andhra Pradesh","Kerala","Maharashtra","Punjab","Gujarat","Rajasthan","West Bengal","Uttar Pradesh"].map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className="field-label">Cuisine<select value={draftPreferences.cuisine} onChange={(e) => setDraftPreferences((p) => ({ ...p, cuisine: e.target.value }))}><option value="">Any cuisine</option>{["Hyderabadi","Mysorean","Mangalorean","Udupi","Coorg","Chettinad","Malabar","Punjabi","Awadhi","Bengali","Maharashtrian","Gujarati"].map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">Food region<select value={draftPreferences.region} onChange={(e) => setDraftPreferences((p) => ({ ...p, region: e.target.value, state: "", cuisine: "" }))}><option value="">All India</option>{regionNames.map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">State<select value={draftPreferences.state} onChange={(e) => {
+            const selectedName = e.target.value;
+            const selected = stateOptions.find((item) => item.name === selectedName);
+            const parentRegion = regionOptions.find((item) => item.id === selected?.region_id);
+            setDraftPreferences((p) => ({ ...p, state: selectedName, region: parentRegion?.name ?? p.region, cuisine: "" }));
+          }}><option value="">Any state</option>{stateNames.map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">Cuisine<select value={draftPreferences.cuisine} onChange={(e) => {
+            const selectedName = e.target.value;
+            const selected = cuisineOptions.find((item) => item.name === selectedName);
+            const parentState = stateOptions.find((item) => item.id === selected?.state_id);
+            const parentRegion = regionOptions.find((item) => item.id === parentState?.region_id);
+            setDraftPreferences((p) => ({ ...p, cuisine: selectedName, state: parentState?.name ?? p.state, region: parentRegion?.name ?? p.region }));
+          }}><option value="">Any cuisine</option>{cuisineNames.map((v) => <option key={v}>{v}</option>)}</select></label>
           <label className="field-label">Food preference<select value={draftPreferences.foodType} onChange={(e) => setDraftPreferences((p) => ({ ...p, foodType: e.target.value }))}><option value="all">All food types</option><option value="vegetarian">Vegetarian</option><option value="egg">Egg</option><option value="non_vegetarian">Non-vegetarian</option></select></label>
           <div className="sheet-actions"><button className="button button-light" onClick={() => setDraftPreferences(initialPreferences)}>Clear all</button><button className="button button-primary" onClick={() => { setPreferences(draftPreferences); setFilterOpen(false); notify("Your food preferences have been saved."); }}>Save preferences</button></div>
           <p className="sheet-footnote">Your selections are remembered on this device. You can change them whenever you like.</p>
