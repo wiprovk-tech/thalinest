@@ -45,6 +45,8 @@ jobs:
           VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
       - name: Create Android project
         run: npx cap add android
+      - name: Configure native OAuth callback
+        run: npm run android:configure
       - name: Sync web assets to Android
         run: npx cap sync android
       - name: Build debug APK
