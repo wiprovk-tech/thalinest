@@ -601,10 +601,7 @@ function App() {
         <button className="location-pill" onClick={() => { setDraftPreferences(preferences); setFilterOpen(true); }}>
           <MapPin size={15} /><span>{locationStatus === "checking" ? "Finding local food" : preferences.region || "All India"}</span><ChevronDown size={14} />
         </button>
-        <div className="topbar-actions">
-          <button className={activeTab === "household" ? "topbar-household is-active" : "topbar-household"} onClick={() => setActiveTab("household")} aria-label="Open household" title="Household"><Users size={18}/></button>
-          <button className="avatar-button" onClick={() => setAccountOpen(true)} aria-label={authUser ? "Account" : "Sign in"}><UserRound size={19} /></button>
-        </div>
+        <button className="avatar-button" onClick={() => setAccountOpen(true)} aria-label={authUser ? "Account" : "Sign in"} title={authUser ? "Account" : "Sign in"}><UserRound size={19} /></button>
       </header>
 
       <main className="main-content">
