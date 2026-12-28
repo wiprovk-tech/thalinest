@@ -283,9 +283,14 @@ function App() {
     };
 
     void (async () => {
-      listener = await CapacitorApp.addListener("appUrlOpen", ({ url }) => {
+      const registeredListener = await CapacitorApp.addListener("appUrlOpen", ({ url }) => {
         void completeNativeOAuth(url);
       });
+      if (!active) {
+        await registeredListener.remove();
+        return;
+      }
+      listener = registeredListener;
       const launchUrl = await CapacitorApp.getLaunchUrl();
       if (launchUrl?.url) await completeNativeOAuth(launchUrl.url);
     })().catch((caught) => {
