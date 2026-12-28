@@ -85,8 +85,10 @@ function stableHash(value: string): number {
 }
 
 /**
- * Each date receives stable pseudo-random choices from the selected region.
- * Suggestions stay put when the app is reopened that day and rotate the next day.
+ * Build a varied seven-day menu. A recipe is not repeated until the available
+ * eligible pool has been used; recent dishes, states and cuisines are gently
+ * penalised so a week does not collapse into the same regional flavour profile.
+ * Explicit food preferences always take priority over variety.
  */
 export function buildDailyMealSuggestions(
   startDate: string,
@@ -97,10 +99,15 @@ export function buildDailyMealSuggestions(
 ): PlanAssignment[] {
   const slots: MealSlot[] = ["breakfast", "lunch", "dinner"];
   const suggestions: PlanAssignment[] = [];
+  const recipeUse = new Map<string, number>();
+  const stateUse = new Map<string, number>();
+  const cuisineUse = new Map<string, number>();
+  const lastUsedAt = new Map<string, number>();
 
   for (let offset = 0; offset < 7; offset += 1) {
     const mealDate = addDaysISO(startDate, offset);
     const usedOnDay = new Set<string>();
+    const dayAssignments: PlanAssignment[] = [];
 
     for (const mealSlot of slots) {
       let candidates = recipes.filter((recipe) =>
@@ -120,32 +127,47 @@ export function buildDailyMealSuggestions(
         const cuisineMatches = candidates.filter((recipe) => recipe.cuisine === preferences.cuisine);
         if (cuisineMatches.length) candidates = cuisineMatches;
       }
-
       if (!candidates.length) continue;
 
-      candidates = [...candidates].sort((left, right) => left.name.localeCompare(right.name));
-      const unused = candidates.filter((recipe) => !usedOnDay.has(recipe.id));
-      const pool = unused.length ? unused : candidates;
+      const slotIndex = offset * slots.length + slots.indexOf(mealSlot);
+      const previousDay = suggestions.filter((item) => item.mealDate === addDaysISO(mealDate, -1));
       const seed = [
-        recommendationDay,
-        mealDate,
+        recommendationDay, mealDate, mealSlot,
         preferences.region ?? "all-regions",
         preferences.state ?? "all-states",
         preferences.cuisine ?? "all-cuisines",
         preferences.foodType ?? "all",
-        mealSlot,
       ].join("|");
-      const recipe = pool[stableHash(seed) % pool.length];
 
-      usedOnDay.add(recipe.id);
-      suggestions.push({
-        mealDate,
-        mealSlot,
-        recipeId: recipe.id,
-        recipeName: recipe.name,
-        servings,
-        selectionSource: "daily_suggestion",
+      const ranked = [...candidates].sort((left, right) => {
+        const score = (recipe: Recipe) => {
+          const uses = recipeUse.get(recipe.id) ?? 0;
+          const lastUsed = lastUsedAt.get(recipe.id);
+          const gap = lastUsed === undefined ? 99 : slotIndex - lastUsed;
+          const repeatedToday = usedOnDay.has(recipe.id) ? 100000 : 0;
+          const recentRepeat = gap <= 2 ? 1200 : gap <= 4 ? 350 : gap <= 6 ? 80 : 0;
+          const sameCuisineToday = dayAssignments.some((item) => recipes.find((entry) => entry.id === item.recipeId)?.cuisine === recipe.cuisine) ? 90 : 0;
+          const sameStateToday = dayAssignments.some((item) => recipes.find((entry) => entry.id === item.recipeId)?.state === recipe.state) ? 35 : 0;
+          const statePenalty = (stateUse.get(recipe.state || "Unknown") ?? 0) * 14;
+          const cuisinePenalty = (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) * 22;
+          const tieBreak = stableHash(seed + "|" + recipe.id) % 100;
+          return uses * 10000 + repeatedToday + recentRepeat + sameCuisineToday + sameStateToday + statePenalty + cuisinePenalty + tieBreak;
+        };
+        return score(left) - score(right) || left.name.localeCompare(right.name);
       });
+
+      const recipe = ranked[0];
+      usedOnDay.add(recipe.id);
+      recipeUse.set(recipe.id, (recipeUse.get(recipe.id) ?? 0) + 1);
+      stateUse.set(recipe.state || "Unknown", (stateUse.get(recipe.state || "Unknown") ?? 0) + 1);
+      cuisineUse.set(recipe.cuisine || "Unknown", (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) + 1);
+      lastUsedAt.set(recipe.id, slotIndex);
+      const assignment: PlanAssignment = {
+        mealDate, mealSlot, recipeId: recipe.id, recipeName: recipe.name,
+        servings, selectionSource: "daily_suggestion",
+      };
+      dayAssignments.push(assignment);
+      suggestions.push(assignment);
     }
   }
 
