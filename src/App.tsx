@@ -139,7 +139,7 @@ function App() {
         if (!active) return;
         const { error } = await supabase!.from("user_profiles").upsert({
           user_id: currentUser.id,
-          display_name: typeof currentUser.user_metadata?.display_name === "string" ? authUser.user_metadata.display_name : null,
+          display_name: typeof currentUser.user_metadata?.display_name === "string" ? currentUser.user_metadata.display_name : null,
           preferred_region_ids: regionIds,
           preferred_state_ids: stateIds,
           preferred_cuisine_ids: cuisineIds,
