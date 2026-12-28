@@ -23,7 +23,7 @@ This document is the change-control contract for the mobile app, Supabase backen
 | Pantry stock and grocery deductions | `public.pantry_items` plus grocery RPC |
 | Saved recipes | Signed-in users load/save through `public.saved_recipes` with per-user RLS; signed-out preview remains device-local |
 
-All 16 current public tables have RLS enabled. User-owned rows are scoped to the authenticated user through owner policies, including joined ownership checks for planned meals and grocery items. The planner RPCs execute as `SECURITY INVOKER`, use an empty fixed search path, and are executable by `authenticated`, not `anon`.
+All 18 current public tables have RLS enabled. User-owned rows are scoped to the authenticated user through owner policies, including joined ownership checks for planned meals and grocery items. The planner RPCs execute as `SECURITY INVOKER`, use an empty fixed search path, and are executable by `authenticated`, not `anon`.
 
 ## 3. Authentication and data-access rules
 
@@ -69,7 +69,7 @@ The first safe integration milestone is a read-only product search/availability 
 ## 6. Current deployment boundary
 
 - Supabase project is active and healthy.
-- Current public schema has 16 tables, all with RLS enabled.
+- Current public schema has 18 tables, all with RLS enabled.
 - Warning-level security/performance/health checks currently report no issues.
 - No Supabase Edge Functions are currently deployed.
 - No live grocery-provider endpoints, provider secrets, live stock/price feeds, or cart-write permissions are configured.
