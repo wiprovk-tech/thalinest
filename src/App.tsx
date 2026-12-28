@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { App as CapacitorApp } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
 import {
   ArrowRight, Bookmark, CalendarDays, Check, ChefHat, ChevronDown, Clock3, Compass,
   Heart, Home, MapPin, Plus, Search, ShoppingBasket, ShoppingCart, SlidersHorizontal,
@@ -245,6 +248,54 @@ function App() {
       if (!session) setProfileReady(false);
     });
     return () => { active = false; subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !Capacitor.isNativePlatform()) return;
+    let active = true;
+    let listener: { remove: () => Promise<void> } | undefined;
+
+    const completeNativeOAuth = async (rawUrl: string) => {
+      try {
+        const callbackUrl = new URL(rawUrl);
+        if (
+          callbackUrl.protocol !== "com.thalinest.app:" ||
+          callbackUrl.hostname !== "auth" ||
+          callbackUrl.pathname !== "/callback"
+        ) return;
+
+        const code = callbackUrl.searchParams.get("code");
+        if (!code) throw new Error("The Google sign-in callback did not include an authorization code.");
+
+        const { error } = await supabase!.auth.exchangeCodeForSession(code);
+        if (error) throw error;
+        await Browser.close().catch(() => undefined);
+        if (active) {
+          setAuthCallbackError("");
+          setAccountOpen(false);
+        }
+      } catch (caught) {
+        if (!active) return;
+        const message = caught instanceof Error ? caught.message : "Unable to finish Google sign-in.";
+        setAuthCallbackError(message);
+        setAccountOpen(true);
+      }
+    };
+
+    void (async () => {
+      listener = await CapacitorApp.addListener("appUrlOpen", ({ url }) => {
+        void completeNativeOAuth(url);
+      });
+      const launchUrl = await CapacitorApp.getLaunchUrl();
+      if (launchUrl?.url) await completeNativeOAuth(launchUrl.url);
+    })().catch((caught) => {
+      console.warn("Unable to initialize native authentication callback:", caught);
+    });
+
+    return () => {
+      active = false;
+      void listener?.remove();
+    };
   }, []);
 
   useEffect(() => {
