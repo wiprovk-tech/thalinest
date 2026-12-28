@@ -158,6 +158,28 @@ export type Database = {
         }
         Relationships: []
       }
+      households: {
+        Row: { id: string; name: string; created_by: string; created_at: string; updated_at: string }
+        Insert: { id?: string; name: string; created_by: string; created_at?: string; updated_at?: string }
+        Update: { id?: string; name?: string; created_by?: string; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      household_members: {
+        Row: { id: string; household_id: string; user_id: string; role: string; joined_at: string }
+        Insert: { id?: string; household_id: string; user_id: string; role: string; joined_at?: string }
+        Update: { id?: string; household_id?: string; user_id?: string; role?: string; joined_at?: string }
+        Relationships: [
+          { foreignKeyName: "household_members_household_id_fkey"; columns: ["household_id"]; isOneToOne: false; referencedRelation: "households"; referencedColumns: ["id"] }
+        ]
+      }
+      household_invitations: {
+        Row: { id: string; household_id: string; invited_email: string; role: string; token_hash: string; invited_by: string; expires_at: string; accepted_at: string | null; revoked_at: string | null; created_at: string }
+        Insert: { id?: string; household_id: string; invited_email: string; role?: string; token_hash: string; invited_by: string; expires_at: string; accepted_at?: string | null; revoked_at?: string | null; created_at?: string }
+        Update: { id?: string; household_id?: string; invited_email?: string; role?: string; token_hash?: string; invited_by?: string; expires_at?: string; accepted_at?: string | null; revoked_at?: string | null; created_at?: string }
+        Relationships: [
+          { foreignKeyName: "household_invitations_household_id_fkey"; columns: ["household_id"]; isOneToOne: false; referencedRelation: "households"; referencedColumns: ["id"] }
+        ]
+      }
       grocery_list_items: {
         Row: {
           category: string
@@ -869,6 +891,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_household_invitation: { Args: { p_token_hash: string }; Returns: string }
+      create_household: { Args: { p_name: string }; Returns: string }
+      create_household_invitation: {
+        Args: { p_expires_at: string; p_household_id: string; p_invited_email: string; p_role: string; p_token_hash: string }
+        Returns: string
+      }
+      has_household_role: { Args: { p_household_id: string; p_roles: string[] }; Returns: boolean }
+      is_household_member: { Args: { p_household_id: string }; Returns: boolean }
       build_grocery_list_from_plan: {
         Args: { p_plan_id: string }
         Returns: string
