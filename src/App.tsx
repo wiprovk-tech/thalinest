@@ -72,13 +72,14 @@ function App() {
       setProfileReady(false);
       return;
     }
+    const currentUser = authUser;
     let active = true;
     async function loadProfile() {
       try {
         const { data, error } = await supabase!
           .from("user_profiles")
           .select("preferred_region_ids,preferred_state_ids,preferred_cuisine_ids,food_preference")
-          .eq("user_id", authUser.id)
+          .eq("user_id", currentUser.id)
           .maybeSingle();
         if (error) throw error;
         if (data) {
@@ -116,6 +117,7 @@ function App() {
 
   useEffect(() => {
     if (!supabase || !authUser || !profileReady) return;
+    const currentUser = authUser;
     let active = true;
     async function saveProfilePreferences() {
       try {
@@ -136,8 +138,8 @@ function App() {
         }
         if (!active) return;
         const { error } = await supabase!.from("user_profiles").upsert({
-          user_id: authUser.id,
-          display_name: typeof authUser.user_metadata?.display_name === "string" ? authUser.user_metadata.display_name : null,
+          user_id: currentUser.id,
+          display_name: typeof currentUser.user_metadata?.display_name === "string" ? authUser.user_metadata.display_name : null,
           preferred_region_ids: regionIds,
           preferred_state_ids: stateIds,
           preferred_cuisine_ids: cuisineIds,
