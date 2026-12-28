@@ -38,7 +38,8 @@ Last inspected: 2026-12-28
 - Grocery calculator combines measured recipe ingredients across the selected week's meals and scales quantities by servings.
 - Signed-in grocery lists are generated and saved in Supabase; pantry quantities are subtracted when ingredient and normalised unit match.
 - Purchased checkboxes sync to saved grocery list items and remain checked after recalculation.
-- Preview mode calculates and stores a local grocery list.
+- Preview mode calculates and stores a local grocery list and device-local pantry stock.
+- Grocery basket includes a pantry stock editor to add, increase and remove ingredient quantities; signed-in stock is stored in Supabase and preview stock stays on the device.
 - Grocery UI no longer shows invented provider prices or availability; live grocery integrations are not connected.
 - Starter catalogue: 6 recipes, 29 ingredients, 37 recipe/ingredient quantities, and 24 cooking steps. Starter measurements are explicitly estimates pending editorial validation.
 - Supabase client uses the publishable key only; generated database types include the new RPC signatures.
@@ -87,7 +88,7 @@ No Edge Functions have been deployed yet.
 ## Remaining work
 
 - Review and correct the six starter recipes' quantities, authenticity, steps and source attribution with an editor / recipe reviewer before production reliance.
-- Add a pantry management screen so users can maintain their ingredient quantities and expiry dates.
+- Add pantry expiry dates, storage locations and bulk inventory tools.
 - Persist saved recipes to user accounts (they currently remain device-local).
 - Add household invitations, family preferences, home-cook roles and a cook-facing menu view.
 - Expand the recipe catalogue with verified regional content and licensed imagery.
