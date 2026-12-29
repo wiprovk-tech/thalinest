@@ -158,3 +158,5 @@ jobs:
           path: recipe-image-candidates.json
           if-no-files-found: ignore
           retention-days: 90
+
+# Trigger a fresh production photo-ingestion pass after the alias matching update.
