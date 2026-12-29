@@ -43,7 +43,8 @@ def main():
             for item in batch.to_pylist():
                 total+=1
                 image=extract_image(item["image"])
-                raw_label=item["label"]\n                label=LABELS[int(raw_label)] if isinstance(raw_label,(int,)) else str(raw_label).strip().lower()
+                raw_label=item["label"]
+                label=LABELS[int(raw_label)] if isinstance(raw_label,(int,)) else str(raw_label).strip().lower()
                 if not image: skipped+=1; continue
                 if len(image)>8*1024*1024: skipped+=1; continue
                 # Preserve the source row identity; don't pretend the coarse class is a specific recipe.
