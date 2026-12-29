@@ -1,0 +1,33 @@
+name: Stage free Indian food dataset images for review
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/stage-kaggle-images.py'
+      - '.github/workflows/stage-kaggle-images.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thalinest-kaggle-image-staging
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install parquet reader and HTTP client
+        run: pip install --disable-pip-version-check pyarrow==19.0.1 requests==2.32.3
+      - name: Download and stage all 4,770 dataset images privately
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python scripts/stage-kaggle-images.py
