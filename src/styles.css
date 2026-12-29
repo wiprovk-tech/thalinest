@@ -1206,3 +1206,14 @@ small,.eyebrow,.muted-eyebrow { font-size:var(--text-xs); }
 .recipe-image-fallback small{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .recipe-modal-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:linear-gradient(135deg,#f7eee3,#f1e0d3);color:#8c5946}
 .recipe-modal-placeholder span{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+
+
+/* Composed plates: show the accompaniments that turn a curry into a complete meal. */
+.planner-meal-components{display:flex;flex-direction:column;gap:6px;width:100%;margin-top:3px}
+.planner-meal-components>span{color:#9a7565;font-size:9px;font-weight:850;letter-spacing:.75px;text-transform:uppercase}
+.planner-meal-component-list{display:flex;flex-wrap:wrap;gap:5px}
+.planner-meal-component{display:inline-flex;align-items:center;min-height:23px;padding:4px 8px;border:1px solid #eee2d8;border-radius:999px;background:#faf6f1;color:#6e594c;font-size:10px;font-weight:700;line-height:1.2}
+@media(max-width:640px){
+  .planner-meal-components{gap:5px;margin-top:2px}
+  .planner-meal-component{min-height:21px;padding:4px 7px;font-size:9px}
+}

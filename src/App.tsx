@@ -9,7 +9,7 @@ import AccountDialog from "./components/AccountDialog";
 import FoodAtlas from "./components/FoodAtlas";
 import HouseholdPanel from "./components/HouseholdPanel";
 import { demoRecipes, type Recipe } from "./data/recipes";
-import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDayLabel, getMondayISO, mergeDailyMealSuggestions, selectDailyFeaturedRecipes, toLocalISODate, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
+import { addDaysISO, buildDailyMealSuggestions, buildLocalGroceryItems, formatDayLabel, getMondayISO, mergeDailyMealSuggestions, selectDailyFeaturedRecipes, toLocalISODate, composeMealAssignments, ensureComposedMealAssignments, countPlannedMealSlots, type MealSlot, type PantryStock, type PlanAssignment, type ShoppingItem, formatQuantity } from "./lib/meal-planner";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 type Tab = "home" | "explore" | "plan" | "shop" | "saved" | "household";
@@ -266,7 +266,7 @@ function App() {
       setPlanLoading(true); setPlanError("");
       if (!supabase || !authUser) {
         setMealPlanId(null); setPlanServings(2);
-        const storedAssignments = readStorage<PlanAssignment[]>(planStorageKey(planWeekStart), []);
+        const storedAssignments = ensureComposedMealAssignments(readStorage<PlanAssignment[]>(planStorageKey(planWeekStart), []), recipes);
         const dailySuggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, 2, recommendationDay);
         setPlanAssignments(mergeDailyMealSuggestions(storedAssignments, dailySuggestions)); setPlanLoading(false); return;
       }
@@ -280,7 +280,7 @@ function App() {
         if (mealLoadError) throw mealLoadError;
         const mealIds = (mealRows ?? []).map((row) => row.id);
         const { data: recipeLinks, error: recipeLinksError } = mealIds.length
-          ? await client.from("planned_meal_recipes").select("planned_meal_id,recipe_id,servings,selection_source").in("planned_meal_id", mealIds)
+          ? await client.from("planned_meal_recipes").select("planned_meal_id,recipe_id,servings,selection_source,sort_order").in("planned_meal_id", mealIds).order("planned_meal_id").order("sort_order")
           : { data: [], error: null };
         if (recipeLinksError) throw recipeLinksError;
         const recipeIds = [...new Set((recipeLinks ?? []).map((row) => row.recipe_id))];
@@ -299,7 +299,7 @@ function App() {
         if (active) {
           setMealPlanId(planRow.id); setPlanServings(planRow.servings);
           const suggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planRow.servings, recommendationDay);
-          setPlanAssignments(mergeDailyMealSuggestions(assignments, suggestions));
+          setPlanAssignments(mergeDailyMealSuggestions(ensureComposedMealAssignments(assignments, recipes), suggestions));
         }
       } catch (caught) {
         const message = caught instanceof Error ? caught.message : "Unable to load your saved weekly plan.";
@@ -399,12 +399,15 @@ function App() {
       for (const row of stepRows ?? []) { const steps = stepsByRecipe.get(row.recipe_id) ?? []; steps.push(row.instruction); stepsByRecipe.set(row.recipe_id, steps); }
       const validMealTypes = new Set(["breakfast", "lunch", "dinner", "snack"]);
       const mapped: Recipe[] = recipeRows.map((row) => {
+        const categories = row.categories ?? [];
+        const mealRole = categories.includes("meal_role_staple") ? "staple" : categories.includes("meal_role_side") ? "side" : categories.includes("meal_role_main") ? "main" : categories.includes("meal_role_complete") ? "complete" : undefined;
         const amounts = (ingredientsByRecipe.get(row.id) ?? []).flatMap((item) => {
           const ingredient = ingredientById.get(item.ingredient_id); if (!ingredient) return [];
           return [{ ingredientId: ingredient.id, name: ingredient.name, category: ingredient.category, quantity: item.quantity ?? 0, unit: item.unit }];
         });
         return {
-          id: row.id, name: row.name, description: row.description ?? "", region: row.food_regions?.name ?? "", state: row.states?.name ?? "", cuisine: row.cuisines?.name ?? "", sourceName: row.source_name ?? "", sourceUrl: row.source_url ?? "", editorialStatus: (row.categories ?? []).includes("editorial_review_pending") ? "review_pending" : undefined,
+          id: row.id, name: row.name, description: row.description ?? "", region: row.food_regions?.name ?? "", state: row.states?.name ?? "", cuisine: row.cuisines?.name ?? "", sourceName: row.source_name ?? "", sourceUrl: row.source_url ?? "", editorialStatus: categories.includes("editorial_review_pending") ? "review_pending" : undefined,
+          mealRole, isPlannerComponent: categories.includes("planner_component"),
           foodType: row.food_type === "egg" || row.food_type === "non_vegetarian" ? row.food_type : "vegetarian",
           mealTypes: (row.meal_types ?? []).filter((value): value is Recipe["mealTypes"][number] => validMealTypes.has(value)),
           prepMinutes: row.prep_minutes ?? 0, cookMinutes: row.cook_minutes ?? 0, servings: row.servings ?? 2, imageUrl: row.image_url ?? "", tags: [],
@@ -426,6 +429,7 @@ function App() {
   const filteredRecipes = useMemo(() => {
     const q = search.trim().toLowerCase();
     return recipes.filter((recipe) => {
+      if (recipe.isPlannerComponent) return false;
       const matchesSearch = !q || [recipe.name, recipe.state, recipe.cuisine, recipe.description, ...recipe.ingredients].join(" ").toLowerCase().includes(q);
       const matchesRegion = !preferences.region || recipe.region === preferences.region;
       const matchesCuisine = !preferences.cuisine || recipe.cuisine === preferences.cuisine;
@@ -434,17 +438,17 @@ function App() {
     });
   }, [recipes, search, preferences]);
   const featuredRecipes = useMemo(() => selectDailyFeaturedRecipes(filteredRecipes, 6, recommendationDay), [filteredRecipes, recommendationDay]);
-  const savedRecipes = recipes.filter((recipe) => savedIds.includes(recipe.id));
+  const savedRecipes = recipes.filter((recipe) => !recipe.isPlannerComponent && savedIds.includes(recipe.id));
   const itemsToBuy = shoppingItems.filter((item) => !item.isPurchased && item.quantity > 0).length;
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, index) => { const isoDate = addDaysISO(planWeekStart, index); return { isoDate, ...formatDayLabel(isoDate) }; }), [planWeekStart]);
   const weekRangeLabel = `${formatDayLabel(planWeekStart).date} – ${formatDayLabel(addDaysISO(planWeekStart, 6)).date}`;
   const activePlanDay = weekDays.find((day) => day.isoDate === activePlanDate) ?? weekDays[0];
   const activeDayAssignments = planAssignments.filter((item) => item.mealDate === activePlanDay?.isoDate);
-  const plannedMealsThisWeek = planAssignments.filter((item) => item.mealDate >= planWeekStart && item.mealDate <= addDaysISO(planWeekStart, 6)).length;
+  const plannedMealsThisWeek = countPlannedMealSlots(planAssignments.filter((item) => item.mealDate >= planWeekStart && item.mealDate <= addDaysISO(planWeekStart, 6)));
   const planProgress = Math.min(100, Math.round((plannedMealsThisWeek / 21) * 100));
   const mealPickerRecipes = useMemo(() => {
     if (!mealPicker) return [];
-    const candidates = recipes.filter((recipe) => recipe.mealTypes.includes(mealPicker.mealSlot));
+    const candidates = recipes.filter((recipe) => recipe.mealTypes.includes(mealPicker.mealSlot) && !recipe.isPlannerComponent && recipe.mealRole !== "staple" && recipe.mealRole !== "side");
     const score = (recipe: Recipe) => (preferences.foodType === "all" || recipe.foodType === preferences.foodType ? 4 : 0) + (!preferences.region || recipe.region === preferences.region ? 2 : 0) + (!preferences.cuisine || recipe.cuisine === preferences.cuisine ? 1 : 0);
     return [...candidates].sort((left, right) => score(right) - score(left) || left.name.localeCompare(right.name));
   }, [mealPicker, recipes, preferences]);
@@ -501,7 +505,7 @@ function App() {
     const next = planAssignments.filter((item) => !(item.mealDate === mealDate && item.mealSlot === mealSlot));
     if (recipeId) {
       const recipe = recipes.find((item) => item.id === recipeId); if (!recipe) return;
-      next.push({ mealDate, mealSlot, recipeId: recipe.id, recipeName: recipe.name, servings: planServings, selectionSource: "manual" });
+      next.push(...composeMealAssignments(mealDate, mealSlot, recipe, recipes, planServings, "manual"));
     }
     setPlanAssignments(next);
     if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(next));
@@ -712,17 +716,24 @@ function App() {
           {planError && <p className="form-message form-error" role="alert">{planError}</p>}
           {planLoading ? <div className="empty-state planner-loading"><CalendarDays size={24}/><strong>Setting your table</strong><span>Loading the meals in your week.</span></div> : <>
             <nav className="planner-day-strip" aria-label="Choose a day">{weekDays.map((day) => {
-              const dayCount = planAssignments.filter((item) => item.mealDate === day.isoDate).length, selected = day.isoDate === activePlanDay?.isoDate, isToday = day.isoDate === toLocalISODate(new Date());
+              const dayCount = countPlannedMealSlots(planAssignments.filter((item) => item.mealDate === day.isoDate)), selected = day.isoDate === activePlanDay?.isoDate, isToday = day.isoDate === toLocalISODate(new Date());
               return <button type="button" key={day.isoDate} className={selected ? "planner-day-tab is-selected" : "planner-day-tab"} onClick={() => setActivePlanDate(day.isoDate)} role="tab" aria-selected={selected}><span>{day.day}</span><strong>{day.date.split(" ")[0]}</strong><small>{dayCount}/3 meals{isToday ? " · Today" : ""}</small></button>;
             })}</nav>
             {activePlanDay && <section className="planner-day-focus" aria-labelledby="planner-selected-date">
-              <div className="planner-focus-heading"><div><span className="eyebrow muted-eyebrow">YOUR DAILY MENU</span><h2 id="planner-selected-date">{activePlanDay.full}</h2><p>{activeDayAssignments.length === 3 ? "Your day is fully planned." : `${activeDayAssignments.length} of 3 meals planned · Add or change anything below.`}</p></div><button type="button" className="planner-reshuffle" onClick={refreshDailySuggestions}><Sparkles size={15} /> Refresh ideas</button></div>
+              <div className="planner-focus-heading"><div><span className="eyebrow muted-eyebrow">YOUR DAILY MENU</span><h2 id="planner-selected-date">{activePlanDay.full}</h2><p>{countPlannedMealSlots(activeDayAssignments) === 3 ? "Your day is fully planned." : `${countPlannedMealSlots(activeDayAssignments)} of 3 meals planned · Add or change anything below.`}</p></div><button type="button" className="planner-reshuffle" onClick={refreshDailySuggestions}><Sparkles size={15} /> Refresh ideas</button></div>
               <div className="planner-meal-stack">{(["breakfast", "lunch", "dinner"] as const).map((slot) => {
-                const assigned = activeDayAssignments.find((item) => item.mealSlot === slot), assignedRecipe = recipes.find((recipe) => recipe.id === assigned?.recipeId), slotEmoji = slot === "breakfast" ? "🥣" : slot === "lunch" ? "🍛" : "🍲", slotTime = slot === "breakfast" ? "Start the day" : slot === "lunch" ? "Midday meal" : "Wind down";
+                const slotAssignments = activeDayAssignments.filter((item) => item.mealSlot === slot);
+                const assigned = slotAssignments.find((item) => !recipes.find((recipe) => recipe.id === item.recipeId)?.isPlannerComponent) ?? slotAssignments[0];
+                const assignedRecipe = recipes.find((recipe) => recipe.id === assigned?.recipeId);
+                const companionRecipes = slotAssignments.filter((item) => item !== assigned).map((item) => recipes.find((recipe) => recipe.id === item.recipeId)).filter((recipe): recipe is Recipe => Boolean(recipe));
+                const slotEmoji = slot === "breakfast" ? "🥣" : slot === "lunch" ? "🍛" : "🍲";
+                const slotTime = slot === "breakfast" ? "Start the day" : slot === "lunch" ? "Midday meal" : "Wind down";
                 return <article className="planner-meal-card" key={slot}>
                   <span className="planner-meal-image"><span className="planner-meal-fallback" aria-hidden="true">{slotEmoji}</span>{assignedRecipe?.imageUrl && <img src={assignedRecipe.imageUrl} alt={assignedRecipe.name} loading="lazy" onError={(event) => event.currentTarget.remove()} />}{assignedRecipe && <span className="planner-image-duration"><Clock3 size={12} /> {assignedRecipe.prepMinutes + assignedRecipe.cookMinutes} min</span>}</span>
-                  <div className="planner-meal-details"><div className="planner-meal-label-row"><span className="planner-meal-label">{slot}</span><span className={assigned?.selectionSource === "daily_suggestion" ? "planner-origin suggested" : "planner-origin"}>{assigned ? (assigned.selectionSource === "daily_suggestion" ? "Suggested for you" : "Your choice") : slotTime}</span></div><strong>{assignedRecipe?.name ?? assigned?.recipeName ?? "Choose a dish"}</strong><small>{assignedRecipe ? [assignedRecipe.state, assignedRecipe.region].filter(Boolean).join(" · ") : "Add a favourite or discover something new."}</small><span className="planner-meal-servings">{assigned ? `${assigned.servings} servings` : "No meal selected"}</span></div>
-                  <button type="button" className="planner-meal-edit" onClick={() => { setMealPicker({ mealDate: activePlanDay.isoDate, mealSlot: slot }); setMealPickerSearch(""); }}><Pencil size={14} /> {assigned ? "Change" : "Choose"}</button>
+                  <div className="planner-meal-details"><div className="planner-meal-label-row"><span className="planner-meal-label">{slot}</span><span className={assigned?.selectionSource === "daily_suggestion" ? "planner-origin suggested" : "planner-origin"}>{assigned ? (assigned.selectionSource === "daily_suggestion" ? "Suggested for you" : "Your choice") : slotTime}</span></div><strong>{assignedRecipe?.name ?? assigned?.recipeName ?? "Choose a dish"}</strong><small>{assignedRecipe ? [assignedRecipe.state, assignedRecipe.region].filter(Boolean).join(" · ") : "Add a favourite or discover something new."}</small>
+                    {companionRecipes.length > 0 && <div className="planner-meal-components"><span>Served with</span><div className="planner-meal-component-list">{companionRecipes.map((recipe) => <span className="planner-meal-component" key={recipe.id}>{recipe.name}</span>)}</div></div>}
+                    <span className="planner-meal-servings">{assigned ? `${assigned.servings} servings · ${1 + companionRecipes.length} dishes` : "No meal selected"}</span></div>
+                  <button type="button" className="planner-meal-edit" onClick={() => { setMealPicker({ mealDate: activePlanDay.isoDate, mealSlot: slot }); setMealPickerSearch(""); }}><Pencil size={14} /> {assigned ? "Change meal" : "Choose meal"}</button>
                 </article>;
               })}</div>
             </section>}
