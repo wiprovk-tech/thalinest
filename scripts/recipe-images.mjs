@@ -216,7 +216,7 @@ async function applyManifest() {
       image_credit: candidate.credit || candidate.artist,
       image_source_url: candidate.descriptionPage,
       image_license: `${candidate.license} — ${candidate.licenseUrl}`,
-      image_status: 'verified',
+      image_status: 'needs_review',
     }).eq('id', entry.recipeId).eq('is_published', true);
     if (updateError) throw updateError;
     uploaded++;
