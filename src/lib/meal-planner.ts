@@ -85,8 +85,54 @@ function stableHash(value: string): number {
 }
 
 /**
- * Each date receives stable pseudo-random choices from the selected region.
- * Suggestions stay put when the app is reopened that day and rotate the next day.
+ * Select a rotating Home shelf while spreading the visible cards across
+ * regions, states, cuisines, food types and meal styles.
+ */
+export function selectDailyFeaturedRecipes(
+  recipes: Recipe[],
+  limit = 6,
+  daySeed = toLocalISODate(new Date()),
+): Recipe[] {
+  const selected: Recipe[] = [];
+  const remaining = [...recipes];
+  const regionUse = new Map<string, number>();
+  const stateUse = new Map<string, number>();
+  const cuisineUse = new Map<string, number>();
+  const foodTypeUse = new Map<string, number>();
+  const mealTypeUse = new Map<string, number>();
+
+  while (selected.length < Math.max(0, limit) && remaining.length) {
+    remaining.sort((left, right) => {
+      const score = (recipe: Recipe) => {
+        const mealBalance = recipe.mealTypes.reduce(
+          (total, meal) => total + (mealTypeUse.get(meal) ?? 0), 0,
+        ) / Math.max(recipe.mealTypes.length, 1);
+        return (regionUse.get(recipe.region || "Unknown") ?? 0) * 10000
+          + (stateUse.get(recipe.state || "Unknown") ?? 0) * 2500
+          + (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) * 900
+          + (foodTypeUse.get(recipe.foodType) ?? 0) * 180
+          + mealBalance * 140
+          + stableHash(daySeed + "|" + recipe.id) % 100;
+      };
+      return score(left) - score(right) || left.name.localeCompare(right.name);
+    });
+
+    const recipe = remaining.shift()!;
+    selected.push(recipe);
+    regionUse.set(recipe.region || "Unknown", (regionUse.get(recipe.region || "Unknown") ?? 0) + 1);
+    stateUse.set(recipe.state || "Unknown", (stateUse.get(recipe.state || "Unknown") ?? 0) + 1);
+    cuisineUse.set(recipe.cuisine || "Unknown", (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) + 1);
+    foodTypeUse.set(recipe.foodType, (foodTypeUse.get(recipe.foodType) ?? 0) + 1);
+    for (const meal of recipe.mealTypes) mealTypeUse.set(meal, (mealTypeUse.get(meal) ?? 0) + 1);
+  }
+  return selected;
+}
+
+/**
+ * Build a varied seven-day menu. Food type remains a hard constraint, while
+ * region/state/cuisine preferences are honoured in order and broadened only
+ * when their unused pool is exhausted. Recipes are not repeated until all
+ * eligible dishes have appeared once in the current week.
  */
 export function buildDailyMealSuggestions(
   startDate: string,
@@ -97,58 +143,78 @@ export function buildDailyMealSuggestions(
 ): PlanAssignment[] {
   const slots: MealSlot[] = ["breakfast", "lunch", "dinner"];
   const suggestions: PlanAssignment[] = [];
+  const recipeUse = new Map<string, number>();
+  const stateUse = new Map<string, number>();
+  const cuisineUse = new Map<string, number>();
+  const lastUsedAt = new Map<string, number>();
+  const preferenceKeys = (["region", "state", "cuisine"] as const)
+    .filter((key) => Boolean(preferences[key]));
+  const tiers: Array<Array<(typeof preferenceKeys)[number]>> = [];
+  const addTier = (keys: Array<(typeof preferenceKeys)[number]>) => {
+    if (!tiers.some((tier) => tier.join("|") === keys.join("|"))) tiers.push(keys);
+  };
+
+  addTier(preferenceKeys);
+  for (const key of ["cuisine", "state", "region"] as const) {
+    if (preferenceKeys.includes(key)) addTier(preferenceKeys.filter((candidate) => candidate !== key));
+  }
+  for (const key of ["region", "state", "cuisine"] as const) {
+    if (preferenceKeys.includes(key)) addTier([key]);
+  }
+  addTier([]);
 
   for (let offset = 0; offset < 7; offset += 1) {
     const mealDate = addDaysISO(startDate, offset);
-    const usedOnDay = new Set<string>();
-
+    const dayAssignments: PlanAssignment[] = [];
     for (const mealSlot of slots) {
-      let candidates = recipes.filter((recipe) =>
+      const eligible = recipes.filter((recipe) =>
         recipe.mealTypes.includes(mealSlot)
         && (preferences.foodType === undefined || preferences.foodType === "all" || recipe.foodType === preferences.foodType),
       );
+      if (!eligible.length) continue;
 
-      if (preferences.region) {
-        const regional = candidates.filter((recipe) => recipe.region === preferences.region);
-        if (regional.length) candidates = regional;
+      const matches = (recipe: Recipe, keys: Array<(typeof preferenceKeys)[number]>) =>
+        keys.every((key) => recipe[key] === preferences[key]);
+      let candidates: Recipe[] = [];
+      for (const keys of tiers) {
+        const fresh = eligible.filter((recipe) =>
+          matches(recipe, keys) && (recipeUse.get(recipe.id) ?? 0) === 0,
+        );
+        if (fresh.length) { candidates = fresh; break; }
       }
-      if (preferences.state) {
-        const stateMatches = candidates.filter((recipe) => recipe.state === preferences.state);
-        if (stateMatches.length) candidates = stateMatches;
-      }
-      if (preferences.cuisine) {
-        const cuisineMatches = candidates.filter((recipe) => recipe.cuisine === preferences.cuisine);
-        if (cuisineMatches.length) candidates = cuisineMatches;
-      }
+      if (!candidates.length) candidates = eligible;
 
-      if (!candidates.length) continue;
-
-      candidates = [...candidates].sort((left, right) => left.name.localeCompare(right.name));
-      const unused = candidates.filter((recipe) => !usedOnDay.has(recipe.id));
-      const pool = unused.length ? unused : candidates;
-      const seed = [
-        recommendationDay,
-        mealDate,
-        preferences.region ?? "all-regions",
-        preferences.state ?? "all-states",
-        preferences.cuisine ?? "all-cuisines",
-        preferences.foodType ?? "all",
-        mealSlot,
-      ].join("|");
-      const recipe = pool[stableHash(seed) % pool.length];
-
-      usedOnDay.add(recipe.id);
-      suggestions.push({
-        mealDate,
-        mealSlot,
-        recipeId: recipe.id,
-        recipeName: recipe.name,
-        servings,
-        selectionSource: "daily_suggestion",
+      const slotIndex = offset * slots.length + slots.indexOf(mealSlot);
+      const seed = [recommendationDay, mealDate, mealSlot, preferences.region ?? "all-regions",
+        preferences.state ?? "all-states", preferences.cuisine ?? "all-cuisines",
+        preferences.foodType ?? "all"].join("|");
+      candidates.sort((left, right) => {
+        const score = (recipe: Recipe) => {
+          const lastUsed = lastUsedAt.get(recipe.id);
+          const gap = lastUsed === undefined ? 99 : slotIndex - lastUsed;
+          const recentRepeat = gap <= 2 ? 1400 : gap <= 4 ? 420 : gap <= 6 ? 120 : 0;
+          const sameCuisineToday = dayAssignments.some((item) =>
+            recipes.find((entry) => entry.id === item.recipeId)?.cuisine === recipe.cuisine) ? 120 : 0;
+          const sameStateToday = dayAssignments.some((item) =>
+            recipes.find((entry) => entry.id === item.recipeId)?.state === recipe.state) ? 55 : 0;
+          return (recipeUse.get(recipe.id) ?? 0) * 10000 + recentRepeat + sameCuisineToday
+            + sameStateToday + (stateUse.get(recipe.state || "Unknown") ?? 0) * 25
+            + (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) * 35
+            + stableHash(seed + "|" + recipe.id) % 100;
+        };
+        return score(left) - score(right) || left.name.localeCompare(right.name);
       });
-    }
-  }
 
+      const recipe = candidates[0];
+      recipeUse.set(recipe.id, (recipeUse.get(recipe.id) ?? 0) + 1);
+      stateUse.set(recipe.state || "Unknown", (stateUse.get(recipe.state || "Unknown") ?? 0) + 1);
+      cuisineUse.set(recipe.cuisine || "Unknown", (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) + 1);
+      lastUsedAt.set(recipe.id, slotIndex);
+      dayAssignments.push({ mealDate, mealSlot, recipeId: recipe.id, recipeName: recipe.name,
+        servings, selectionSource: "daily_suggestion" });
+    }
+    suggestions.push(...dayAssignments);
+  }
   return suggestions;
 }
 

@@ -22,6 +22,9 @@ export interface Recipe {
   cookMinutes: number;
   servings: number;
   imageUrl: string;
+  sourceName?: string;
+  sourceUrl?: string;
+  editorialStatus?: "review_pending";
   tags: string[];
   ingredients: string[];
   ingredientAmounts?: RecipeIngredientAmount[];
