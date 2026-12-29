@@ -42,24 +42,43 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/recipe-images.mjs --discover --limit "${{ inputs.limit || '60' }}"
 
-      - name: Select the best available licence-screened match
+      - name: Select only strong dish-name matches
         run: |
           node --input-type=module <<'NODE'
           import { readFile, writeFile } from 'node:fs/promises';
           const path = 'recipe-image-candidates.json';
           const manifest = JSON.parse(await readFile(path, 'utf8'));
+          const aliases = {
+            'Naga Axone Pork': ['naga smoked pork', 'axone pork'],
+            'Ragi Mudde with Saaru': ['ragi mudde', 'ragi ball saaru'],
+          };
+          const normalize = value => String(value || '').toLowerCase()
+            .replace(/file:/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+          const termsFor = name => {
+            const words = normalize(name).split(/\\s+/).filter(Boolean);
+            return words.filter(word => !['with','and','the','regional','style'].includes(word));
+          };
+          let selected = 0;
           for (const entry of manifest.entries ?? []) {
-            const candidate = (entry.candidates ?? []).find(item =>
-              /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
+            const phrases = [entry.recipeName, ...(aliases[entry.recipeName] ?? [])].map(normalize);
+            const candidates = (entry.candidates ?? []).filter(item =>
+              /^(CC BY(?:-SA)? 4\\.0|CC0 1\\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
               item.licenseUrl && item.artist && item.descriptionPage && item.downloadUrl
             );
-            if (candidate) {
+            const matches = candidates.filter(item => {
+              const title = normalize(item.fileTitle);
+              return phrases.some(phrase => title.includes(phrase)) ||
+                termsFor(entry.recipeName).every(term => title.split(' ').includes(term));
+            });
+            // Never upload a generic/loosely related dish photo just because it ranked first.
+            if (matches.length === 1) {
               entry.approved = true;
-              candidate.approved = true;
+              matches[0].approved = true;
+              selected++;
             }
           }
-          await writeFile(path, JSON.stringify(manifest, null, 2) + '\n');
-          console.log('Selected one licence-screened Commons candidate per recipe where available.');
+          await writeFile(path, JSON.stringify(manifest, null, 2) + '\\n');
+          console.log(`Selected ${selected} exact/strong dish-name matches; all ambiguous candidates remain unapproved.`);
           NODE
 
       - name: Verify Supabase server key type
