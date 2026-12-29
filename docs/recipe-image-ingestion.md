@@ -1,37 +1,23 @@
-# Dish image ingestion
+# Free Indian food dataset evaluation
 
-The automated job searches the Openverse public image catalogue, downloads suitable results, uploads the image bytes to the public Supabase Storage bucket `dish-images`, and maps the resulting public URL to the matching row in both `public.recipes` and `public.regional_dishes`.
+## Dataset selected
 
-## Sources and attribution
+- Kaggle: https://www.kaggle.com/datasets/anshulmehtakaggl/themassiveindianfooddataset
+- Hugging Face mirror: https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset
+- Dataset card reports 4,770 images, 15 labels, 300×300 images, and a CC0-1.0 dataset-level license declaration.
+- Labels: biryani, cholebhature, dabeli, dal, dhokla, dosa, jalebi, kathiroll, kofta, naan, pakora, paneer, panipuri, pavbhaji, vadapav.
+- The dataset card also says images were collected by scraping Google Images. A dataset-level CC0 label does not independently establish the rights of every underlying photograph. Therefore this first workflow is deliberately an audit/matching workflow and does not copy images into ThaliNest or overwrite live image URLs.
 
-- Openverse API search: `https://api.openverse.org/v1/images/`.
-- Search is filtered to CC0, CC BY, CC BY-SA, and public-domain-mark results; non-commercial and no-derivatives results are excluded.
-- Each row retains the source landing page, creator, licence and licence URL in its image metadata fields.
-- Openverse itself cautions that licence metadata can be inaccurate. Uploaded images are marked `needs_review`, not editorially verified. A person should inspect the image and original source page before treating it as approved.
-- Search matching uses dish title/tags and a relevance threshold; no generic stock-food fallback is intentionally used.
+## Run the coverage audit
 
-## Automated GitHub Action
+Run GitHub Actions → **Audit free Kaggle Indian food dataset** → Run workflow.
 
-The `Populate dish photos` workflow runs on changes to the ingestion script and can be run manually from GitHub Actions. It processes up to 250 missing-image rows per table by default. It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from GitHub Actions secrets; never expose the service-role key to browser code, commit it, or paste it into chat.
+Required repository secrets: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 
-The workflow:
-1. Reads rows with a null `image_url` from both dish tables.
-2. Searches Openverse for each dish.
-3. Downloads a matching image, validates MIME type and size, and uploads it to `dish-images/<table>/<row-id>.<ext>`.
-4. Verifies the public Storage URL with a HEAD request.
-5. Updates `image_url`, `image_alt`, `image_credit`, `image_source_url`, `image_license`, and `image_status` on the exact row.
-6. Saves an ingestion report as a GitHub Actions artifact.
+The workflow queries published recipes and regional dishes, conservatively matches names against the 15 dataset labels/aliases, and uploads two artifacts:
+- `kaggle-dish-match-manifest.csv`: one row per ThaliNest dish, candidate class, alias, existing image URL and review status.
+- `kaggle-dataset-audit.json`: aggregate coverage and full row manifest.
 
-Existing non-empty image URLs are not overwritten. Rows without a relevant candidate remain empty for later search/review. All automated uploads remain `needs_review` until a human confirms the photo depicts the intended dish and the source's licence information is correct.
+## Production image policy
 
-## Local run
-
-Requires Node.js 22.12+ and installed dependencies:
-
-```bash
-export SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
-export SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVER_ONLY_SECRET"
-IMAGE_LIMIT=250 node scripts/recipe-images.mjs
-```
-
-The script creates the public bucket if needed and uses only server-side credentials for upload and database writes.
+Do not bulk-copy/re-host this dataset's photos solely because the mirror declares CC0. Before production import, verify the original image rights or obtain a clear grant from the dataset curator that covers commercial public display, storage, optimization and CDN delivery. Keep unmatched dishes in the queue for other free datasets or separately licensed images. Existing non-empty image URLs are never overwritten by this audit.
