@@ -37,6 +37,7 @@ function foodRegionFromCoordinates(latitude: number, longitude: number): string 
   if (longitude >= 82.5 && latitude >= 18 && latitude < 29.5) return "East Indian";
   return latitude >= 24 ? "North Indian" : latitude < 20 ? "South Indian" : "";
 }
+
 const regionCards = [
   { name: "North Indian", image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=700&q=80" },
   { name: "South Indian", image: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=700&q=80" },
@@ -45,10 +46,12 @@ const regionCards = [
   { name: "Central Indian", image: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80" },
   { name: "Northeast Indian", image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=700&q=80" }
 ];
+
 function readStorage<T>(key: string, fallback: T): T {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback; }
   catch { return fallback; }
 }
+
 async function fetchPantryStocks(userId: string): Promise<PantryStock[]> {
   const client = supabase;
   if (!client) return [];
@@ -65,6 +68,7 @@ async function fetchPantryStocks(userId: string): Promise<PantryStock[]> {
     return { id: row.id, ingredientId: row.ingredient_id, name: row.custom_name ?? ingredient?.name ?? "Ingredient", category: ingredient?.category ?? "other", quantity: row.quantity, unit: row.unit };
   });
 }
+
 const fallbackIngredientOptions: IngredientOption[] = [...new Map(
   demoRecipes.flatMap((recipe) => recipe.ingredientAmounts ?? []).map((item) => [
     item.name.toLowerCase(),
@@ -315,12 +319,9 @@ function App() {
         if (error) throw error;
         if (data) {
           let region = "", cuisine = "";
-          if (data.preferred_region_ids.length) { const { data: regions } = await supabase!.from("food_regions").select("name").in("id", data.preferred_region_ids).limit(1); region = regions?.[0]?.name ?? ""; }
-          if (data.preferred_cuisine_ids.length) { const { data: cuisines } = await supabase!.from("cuisines").select("name").in("id", data.preferred_cuisine_ids).limit(1); cuisine = cuisines?.[0]?.name ?? ""; }
-          if (active && (region || cuisine || data.food_preference)) {
-            const next = { region, cuisine, foodType: data.food_preference === "all" ? "all" : data.food_preference };
-            setPreferences(next); setDraftPreferences(next); setRegionPreferenceManual(true);
-          }
+          if (data.preferred_region_ids.length) { const { data: rows } = await supabase!.from("food_regions").select("name").in("id", data.preferred_region_ids); region = rows?.[0]?.name ?? ""; }
+          if (data.preferred_cuisine_ids.length) { const { data: rows } = await supabase!.from("cuisines").select("name").in("id", data.preferred_cuisine_ids); cuisine = rows?.[0]?.name ?? ""; }
+          if (active) setPreferences({ region, cuisine, foodType: data.food_preference });
         }
       } catch (caught) { console.warn("Unable to load ThaliNest profile preferences:", caught); }
       finally { if (active) setProfileReady(true); }
@@ -329,13 +330,34 @@ function App() {
   }, [authUser]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || !authUser || !profileReady) return;
+    const currentUser = authUser; let active = true;
+    async function saveProfilePreferences() {
+      try {
+        const regionIds: number[] = [], cuisineIds: number[] = [];
+        if (preferences.region) { const { data } = await supabase!.from("food_regions").select("id").eq("name", preferences.region).maybeSingle(); if (data) regionIds.push(data.id); }
+        if (preferences.cuisine) { const { data } = await supabase!.from("cuisines").select("id").eq("name", preferences.cuisine).maybeSingle(); if (data) cuisineIds.push(data.id); }
+        if (!active) return;
+        const { error } = await supabase!.from("user_profiles").upsert({
+          user_id: currentUser.id,
+          display_name: typeof currentUser.user_metadata?.display_name === "string" ? currentUser.user_metadata.display_name : null,
+          preferred_region_ids: regionIds, preferred_state_ids: [], preferred_cuisine_ids: cuisineIds,
+          food_preference: preferences.foodType as "all" | "vegetarian" | "egg" | "non_vegetarian",
+        }, { onConflict: "user_id" });
+        if (error) throw error;
+      } catch (caught) { console.warn("Unable to save ThaliNest profile preferences:", caught); }
+    }
+    void saveProfilePreferences(); return () => { active = false; };
+  }, [authUser, profileReady, preferences]);
+
+  useEffect(() => {
+    const client = supabase; if (!client) return;
     let active = true;
     async function loadTaxonomy() {
       const [regionsResult, statesResult, cuisinesResult] = await Promise.all([
-        supabase!.from("food_regions").select("id,name,slug,sort_order").eq("is_active", true).order("sort_order"),
-        supabase!.from("states").select("id,name,slug,region_id,sort_order").eq("is_active", true).order("sort_order"),
-        supabase!.from("cuisines").select("id,name,slug,state_id,city_id").eq("is_active", true).order("name"),
+        client!.from("food_regions").select("id,name,slug,sort_order").eq("is_active", true).order("sort_order"),
+        client!.from("states").select("id,name,slug,region_id,sort_order").eq("is_active", true).order("sort_order"),
+        client!.from("cuisines").select("id,name,slug,state_id,city_id").eq("is_active", true).order("name"),
       ]);
       if (!active) return;
       if (regionsResult.error) console.warn("Unable to load food regions:", regionsResult.error);
@@ -353,32 +375,43 @@ function App() {
     const client = supabase; if (!client) return;
     let active = true;
     async function loadRecipes() {
-      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,source_name,source_url,categories,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name),recipe_ingredients(quantity,unit,sort_order,ingredients(id,name,category)),recipe_steps(step_number,instruction)").eq("is_published", true).order("name").limit(200);
+      const { data: recipeRows, error } = await client!.from("recipes").select("id,name,description,image_url,source_name,source_url,categories,food_type,meal_types,prep_minutes,cook_minutes,servings,states(name),cuisines(name),food_regions(name)").eq("is_published", true).order("name").limit(200);
       if (!active || error || !recipeRows?.length) { if (error) console.warn("Unable to load published recipes:", error); return; }
-      const ingredientRows = recipeRows.flatMap((row) => row.recipe_ingredients ?? []).map((row) => ({
-        id: row.ingredients?.id ?? null, name: row.ingredients?.name ?? "Ingredient",
-        category: row.ingredients?.category ?? "other", defaultUnit: row.unit ?? "g",
-      })).filter((row) => row.id);
-      if (ingredientRows.length) {
-        const uniqueIngredients = [...new Map(ingredientRows.map((row) => [row.id, row])).values()];
-        setPantryIngredientOptions(uniqueIngredients.map((row) => ({ id: row.id, name: row.name, category: row.category, defaultUnit: row.defaultUnit })));
-      }
+      const recipeIds = recipeRows.map((row) => row.id);
+      const [{ data: recipeIngredientRows, error: ingredientRowsError }, { data: stepRows, error: stepRowsError }] = await Promise.all([
+        client!.from("recipe_ingredients").select("recipe_id,ingredient_id,quantity,unit,sort_order").in("recipe_id", recipeIds).order("sort_order"),
+        client!.from("recipe_steps").select("recipe_id,step_number,instruction").in("recipe_id", recipeIds).order("step_number"),
+      ]);
+      if (!active) return;
+      if (ingredientRowsError) console.warn("Unable to load recipe ingredients:", ingredientRowsError);
+      if (stepRowsError) console.warn("Unable to load recipe steps:", stepRowsError);
+      const ingredientIds = [...new Set((recipeIngredientRows ?? []).map((row) => row.ingredient_id))];
+      const { data: ingredientRows, error: ingredientNamesError } = ingredientIds.length
+        ? await client!.from("ingredients").select("id,name,category,default_unit").in("id", ingredientIds)
+        : { data: [], error: null };
+      if (!active) return;
+      if (ingredientNamesError) console.warn("Unable to load ingredient names:", ingredientNamesError);
+      if (ingredientRows?.length) setPantryIngredientOptions(ingredientRows.map((row) => ({ id: row.id, name: row.name, category: row.category, defaultUnit: row.default_unit ?? "g" })));
+      const ingredientById = new Map((ingredientRows ?? []).map((row) => [row.id, row]));
+      const ingredientsByRecipe = new Map<string, typeof recipeIngredientRows>();
+      for (const row of recipeIngredientRows ?? []) { const rows = ingredientsByRecipe.get(row.recipe_id) ?? []; rows.push(row); ingredientsByRecipe.set(row.recipe_id, rows); }
+      const stepsByRecipe = new Map<string, string[]>();
+      for (const row of stepRows ?? []) { const steps = stepsByRecipe.get(row.recipe_id) ?? []; steps.push(row.instruction); stepsByRecipe.set(row.recipe_id, steps); }
       const validMealTypes = new Set(["breakfast", "lunch", "dinner", "snack"]);
       const mapped: Recipe[] = recipeRows.map((row) => {
         const categories = row.categories ?? [];
         const mealRole = categories.includes("meal_role_staple") ? "staple" : categories.includes("meal_role_side") ? "side" : categories.includes("meal_role_main") ? "main" : categories.includes("meal_role_complete") ? "complete" : undefined;
-        const amounts = (row.recipe_ingredients ?? []).flatMap((item) => {
-          const ingredient = item.ingredients; if (!ingredient) return [];
-          return [{ ingredientId: ingredient.id, name: ingredient.name, category: ingredient.category, quantity: Number(item.quantity ?? 0), unit: item.unit ?? "g" }];
+        const amounts = (ingredientsByRecipe.get(row.id) ?? []).flatMap((item) => {
+          const ingredient = ingredientById.get(item.ingredient_id); if (!ingredient) return [];
+          return [{ ingredientId: ingredient.id, name: ingredient.name, category: ingredient.category, quantity: item.quantity ?? 0, unit: item.unit }];
         });
-        const recipeSteps = [...(row.recipe_steps ?? [])].sort((a, b) => a.step_number - b.step_number).map((item) => item.instruction);
         return {
           id: row.id, name: row.name, description: row.description ?? "", region: row.food_regions?.name ?? "", state: row.states?.name ?? "", cuisine: row.cuisines?.name ?? "", sourceName: row.source_name ?? "", sourceUrl: row.source_url ?? "", editorialStatus: categories.includes("editorial_review_pending") ? "review_pending" : undefined,
           mealRole, isPlannerComponent: categories.includes("planner_component"),
           foodType: row.food_type === "egg" || row.food_type === "non_vegetarian" ? row.food_type : "vegetarian",
           mealTypes: (row.meal_types ?? []).filter((value): value is Recipe["mealTypes"][number] => validMealTypes.has(value)),
           prepMinutes: row.prep_minutes ?? 0, cookMinutes: row.cook_minutes ?? 0, servings: row.servings ?? 2, imageUrl: row.image_url ?? "", tags: [],
-          ingredients: amounts.map((item) => item.name), ingredientAmounts: amounts, steps: recipeSteps,
+          ingredients: amounts.map((item) => item.name), ingredientAmounts: amounts, steps: stepsByRecipe.get(row.id) ?? [],
         };
       });
       setRecipes(mapped); setConnectedContent(true);
@@ -453,8 +486,8 @@ function App() {
     { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 });
   }
   function refreshDailySuggestions() {
-    const suggestionSeed = `${toLocalISODate(new Date())}|${Date.now()}`;
-    const suggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planServings, suggestionSeed);
+    const recommendationDay = `${toLocalISODate(new Date())}|${Date.now()}`;
+    const suggestions = buildDailyMealSuggestions(planWeekStart, recipes, preferences, planServings, `${recommendationDay}|${Date.now()}`);
     const next = mergeDailyMealSuggestions(planAssignments, suggestions); setPlanAssignments(next);
     if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(next));
     notify("Regional meal suggestions refreshed. Your manual selections were kept.");
@@ -478,80 +511,88 @@ function App() {
     if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(next));
   }
   async function persistWeeklyPlan(): Promise<string> {
-    if (!supabase || !authUser) { localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(planAssignments)); return ""; }
-    const { data, error } = await supabase.rpc("save_weekly_meal_plan", {
-      p_start_date: planWeekStart, p_end_date: addDaysISO(planWeekStart, 6),
-      p_servings: planServings, p_assignments: planAssignments.map((item) => ({
-        meal_date: item.mealDate, meal_slot: item.mealSlot, recipe_id: item.recipeId,
-        servings: item.servings, selection_source: item.selectionSource,
-      })),
-    });
-    if (error) throw error;
-    const id = data as string; setMealPlanId(id); return id;
-  }
-  async function saveWeeklyPlan() {
+    if (!supabase || !authUser) throw new Error("Sign in before saving your weekly plan.");
     setPlanSaving(true); setPlanError("");
-    try { await persistWeeklyPlan(); notify("Your weekly meal plan is saved."); }
-    catch (caught) { const message = caught instanceof Error ? caught.message : "Unable to save your weekly plan."; setPlanError(message); }
+    try {
+      const { data, error } = await supabase.rpc("save_weekly_meal_plan", {
+        p_start_date: planWeekStart, p_end_date: addDaysISO(planWeekStart, 6), p_servings: planServings,
+        p_assignments: planAssignments.map((item) => ({ meal_date: item.mealDate, meal_slot: item.mealSlot, recipe_id: item.recipeId, servings: item.servings, selection_source: item.selectionSource })),
+      });
+      if (error) throw error;
+      setMealPlanId(data); return data;
+    } catch (caught) { const message = caught instanceof Error ? caught.message : "Unable to save your weekly plan."; setPlanError(message); throw caught; }
     finally { setPlanSaving(false); }
   }
-  async function createGroceryList() {
-    setGroceryLoading(true); setGroceryError("");
-    try {
-      if (supabase && authUser) {
-        const id = mealPlanId ?? await persistWeeklyPlan();
-        if (!id) throw new Error("Save a weekly plan before creating its grocery list.");
-        const { data, error } = await supabase.rpc("create_grocery_list_from_meal_plan", { p_meal_plan_id: id });
-        if (error) throw error;
-        setShoppingListId(data as string); await loadShoppingList(data as string);
-      } else {
-        const items = buildLocalGroceryItems(planAssignments, recipes, pantryItems);
-        setShoppingItems(items); localStorage.setItem(shoppingKey, JSON.stringify(items)); setActiveTab("shop");
-      }
-      if (supabase && authUser) setActiveTab("shop");
-      notify("Your grocery list is ready.");
-    } catch (caught) { const message = caught instanceof Error ? caught.message : "Unable to create the grocery list."; setGroceryError(message); }
-    finally { setGroceryLoading(false); }
+  async function saveWeeklyPlan() {
+    if (!planAssignments.length) { setPlanError("Choose at least one meal before saving your weekly plan."); return; }
+    if (!authUser || !supabase) { localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(planAssignments)); notify("Your weekly plan is saved on this device."); return; }
+    try { await persistWeeklyPlan(); notify("Your weekly plan has been saved to your ThaliNest account."); }
+    catch (caught) { notify(caught instanceof Error ? caught.message : "Unable to save your weekly plan."); }
   }
   async function loadShoppingList(listId: string) {
-    if (!supabase || !authUser) return;
-    const { data, error } = await supabase.from("grocery_list_items").select("id,ingredient_id,custom_name,quantity,unit,is_purchased").eq("grocery_list_id", listId).order("custom_name");
+    if (!supabase) return;
+    const { data: rows, error } = await supabase.from("grocery_list_items").select("id,ingredient_id,custom_name,quantity,unit,category,is_purchased").eq("grocery_list_id", listId);
     if (error) throw error;
-    const ids = [...new Set((data ?? []).flatMap((item) => item.ingredient_id ? [item.ingredient_id] : []))];
-    const { data: ingredients } = ids.length ? await supabase.from("ingredients").select("id,name,category").in("id", ids) : { data: [] };
-    const ingredientById = new Map((ingredients ?? []).map((item) => [item.id, item]));
-    setShoppingItems((data ?? []).map((item) => {
-      const ingredient = item.ingredient_id ? ingredientById.get(item.ingredient_id) : undefined;
-      return { id: item.id, ingredientId: item.ingredient_id, name: item.custom_name ?? ingredient?.name ?? "Ingredient", category: ingredient?.category ?? "other", quantity: item.quantity, unit: item.unit, isPurchased: item.is_purchased };
-    }));
+    const ids = [...new Set((rows ?? []).flatMap((row) => row.ingredient_id ? [row.ingredient_id] : []))];
+    const { data: ingredients, error: ingredientError } = ids.length ? await supabase.from("ingredients").select("id,name").in("id", ids) : { data: [], error: null };
+    if (ingredientError) throw ingredientError;
+    const byId = new Map((ingredients ?? []).map((item) => [item.id, item.name]));
+    setShoppingItems((rows ?? []).map((row) => ({
+      id: row.id, ingredientId: row.ingredient_id,
+      name: row.custom_name ?? (row.ingredient_id ? byId.get(row.ingredient_id) : null) ?? "Ingredient",
+      category: row.category, quantity: row.quantity ?? 0, unit: row.unit ?? "piece",
+      isPurchased: row.is_purchased, inPantry: row.quantity === 0,
+    })));
+    setShoppingListId(listId);
   }
-  async function savePantryItem() {
+  async function addPantryStock() {
     const selected = pantryIngredientOptions.find((item) => (item.id ?? `local:${item.name}`) === pantryIngredientChoice);
-    if (!selected || Number(pantryQuantity) <= 0) { setPantryError("Choose an ingredient and enter a quantity above zero."); return; }
+    const quantity = Number(pantryQuantity);
+    if (!selected || !Number.isFinite(quantity) || quantity <= 0) { setPantryError("Choose an ingredient and enter a quantity greater than zero."); return; }
     setPantrySaving(true); setPantryError("");
     try {
-      if (supabase && authUser && selected.id) {
-        const { error } = await supabase.from("pantry_items").upsert({ user_id: authUser.id, ingredient_id: selected.id, custom_name: null, quantity: Number(pantryQuantity), unit: pantryUnit }, { onConflict: "user_id,ingredient_id" });
-        if (error) throw error;
+      if (authUser && supabase) {
+        if (selected.id) {
+          const existing = pantryItems.find((item) => item.ingredientId === selected.id && item.unit === pantryUnit);
+          if (existing) { const { error } = await supabase.from("pantry_items").update({ quantity: existing.quantity + quantity }).eq("id", existing.id); if (error) throw error; }
+          else { const { error } = await supabase.from("pantry_items").insert({ user_id: authUser.id, ingredient_id: selected.id, custom_name: null, quantity, unit: pantryUnit }); if (error) throw error; }
+        }
         setPantryItems(await fetchPantryStocks(authUser.id));
       } else {
-        const existing = pantryItems.find((item) => (item.ingredientId ?? `local:${item.name}`) === pantryIngredientChoice);
-        const next = existing
-          ? pantryItems.map((item) => item.id === existing.id ? { ...item, quantity: item.quantity + Number(pantryQuantity), unit: pantryUnit } : item)
-          : [...pantryItems, { id: `local:${Date.now()}`, ingredientId: selected.id, name: selected.name, category: selected.category, quantity: Number(pantryQuantity), unit: pantryUnit }];
-        setPantryItems(next); localStorage.setItem(pantryKey, JSON.stringify(next));
+        setPantryItems((current) => {
+          const match = current.find((item) => item.ingredientId === selected.id && item.name.toLowerCase() === selected.name.toLowerCase() && item.unit === pantryUnit);
+          if (match) return current.map((item) => item.id === match.id ? { ...item, quantity: item.quantity + quantity } : item);
+          return [...current, { id: `local:${selected.id ?? selected.name}|${pantryUnit}`, ingredientId: selected.id, name: selected.name, category: selected.category, quantity, unit: pantryUnit }];
+        });
       }
-      notify(`${selected.name} added to your pantry.`);
-    } catch (caught) { setPantryError(caught instanceof Error ? caught.message : "Unable to save this pantry item."); }
+      setPantryQuantity("100"); notify(`${selected.name} added to your pantry.`);
+    } catch (caught) { const message = caught instanceof Error ? caught.message : "Unable to update your pantry."; setPantryError(message); notify(message); }
     finally { setPantrySaving(false); }
   }
-  async function removePantryItem(item: PantryStock) {
-    if (supabase && authUser && !item.id.startsWith("local:")) {
-      const { error } = await supabase.from("pantry_items").delete().eq("id", item.id).eq("user_id", authUser.id);
-      if (error) { setPantryError(error.message); return; }
-    }
-    const next = pantryItems.filter((row) => row.id !== item.id); setPantryItems(next);
-    if (!authUser) localStorage.setItem(pantryKey, JSON.stringify(next));
+  async function removePantryStock(item: PantryStock) {
+    setPantryError("");
+    try {
+      if (authUser && supabase && !item.id.startsWith("local:")) { const { error } = await supabase.from("pantry_items").delete().eq("id", item.id); if (error) throw error; setPantryItems(await fetchPantryStocks(authUser.id)); }
+      else setPantryItems((current) => current.filter((row) => row.id !== item.id));
+    } catch (caught) { const message = caught instanceof Error ? caught.message : "Unable to remove this pantry item."; setPantryError(message); notify(message); }
+  }
+  async function createGroceryList() {
+    if (!planAssignments.length) { setGroceryError("Add dishes to your weekly plan before calculating groceries."); setActiveTab("plan"); return; }
+    setGroceryLoading(true); setGroceryError("");
+    try {
+      if (authUser && supabase) {
+        const planId = await persistWeeklyPlan();
+        const { data: listId, error } = await supabase.rpc("build_grocery_list_from_plan", { p_plan_id: planId });
+        if (error) throw error;
+        await loadShoppingList(listId); notify("Grocery quantities calculated. Pantry stock has been deducted.");
+      } else {
+        const items = buildLocalGroceryItems(planAssignments, recipes, shoppingItems, pantryItems);
+        setShoppingItems(items); setShoppingListId(null); localStorage.setItem(shoppingKey, JSON.stringify(items));
+        notify("Grocery quantities calculated from your weekly plan.");
+      }
+      setActiveTab("shop");
+    } catch (caught) { const message = caught instanceof Error ? caught.message : "Unable to calculate the grocery list."; setGroceryError(message); notify(message); }
+    finally { setGroceryLoading(false); }
   }
   async function toggleGroceryItem(item: ShoppingItem) {
     const nextPurchased = !item.isPurchased;
@@ -632,15 +673,16 @@ function App() {
           <section className="section-block">
             <div className="section-heading"><div><span className="eyebrow muted-eyebrow">MAKE IT YOURS</span><h2>What sounds good?</h2></div><button className="text-action" onClick={() => setActiveTab("explore")}>See all <ArrowRight size={14}/></button></div>
             <div className="category-grid">
-              <button className="category-card" onClick={() => { setPreferences((current) => ({ ...current, foodType: "vegetarian" })); notify("Vegetarian recipes selected."); }}><img src="https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=700&q=80" alt="" /><span><strong>Vegetarian</strong><small>Everyday plant-forward dishes</small></span></button>
-              <button className="category-card" onClick={() => { setPreferences((current) => ({ ...current, foodType: "egg" })); notify("Egg recipes selected."); }}><img src="https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=700&q=80" alt="" /><span><strong>With egg</strong><small>Breakfast and meal favourites</small></span></button>
-              <button className="category-card" onClick={() => { setPreferences((current) => ({ ...current, foodType: "non_vegetarian" })); notify("Non-vegetarian recipes selected."); }}><img src="https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=700&q=80" alt="" /><span><strong>Non-vegetarian</strong><small>Regional meat and seafood dishes</small></span></button>
+              <button className="category-card" onClick={() => notify("Daily meal suggestions selected.")}><img src="https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Daily meals</strong><small>Everyday favourites</small></span></button>
+              <button className="category-card" onClick={() => notify("Festival and occasion discovery will be available in the next content module.")}><img src="https://images.unsplash.com/photo-1603905179139-9f5b8a1c4d8a?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Special occasions</strong><small>Festivals & celebrations</small></span></button>
+              <button className="category-card" onClick={() => notify("Fit Life recipes will be added to the recipe catalogue.")}><img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Fit Life</strong><small>Feel-good food</small></span></button>
+              <button className="category-card" onClick={() => { setPreferences(initialPreferences); setSearch(""); setActiveTab("explore"); }}><img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80" alt="" /><span className="category-overlay" /><span className="category-text"><strong>Explore everything</strong><small>All regional dishes</small></span></button>
             </div>
           </section>
 
           <section className="section-block">
-            <div className="section-heading"><div><span className="eyebrow muted-eyebrow">FRESH FROM THE KITCHEN</span><h2>Today's picks</h2></div><button className="text-action" onClick={() => setActiveTab("explore")}>Explore the atlas <ArrowRight size={14}/></button></div>
-            <div className="recipe-grid">{featuredRecipes.map(renderRecipeCard)}</div>
+            <div className="section-heading"><div><span className="eyebrow muted-eyebrow">DISCOVER INDIA</span><h2>Explore by food region</h2></div></div>
+            <div className="region-grid">{regionCards.map((region) => <button className="region-card" key={region.name} onClick={() => { setPreferences((p) => ({ ...p, region: region.name, cuisine: "" })); setRegionPreferenceManual(true); setActiveTab("explore"); notify(`Showing ${region.name} dishes.`); }}><img src={region.image} alt="" /><span>{region.name}</span><ArrowRight size={15} /></button>)}</div>
           </section>
 
           <section className="section-block">
@@ -670,7 +712,7 @@ function App() {
               <label className="planner-servings"><span>For</span><input type="number" min="1" max="100" value={planServings} aria-label="Household servings" onChange={(event) => { const nextServings = Math.min(100, Math.max(1, Number(event.target.value) || 1)); setPlanServings(nextServings); const nextAssignments = planAssignments.map((item) => ({ ...item, servings: nextServings })); setPlanAssignments(nextAssignments); if (!authUser) localStorage.setItem(planStorageKey(planWeekStart), JSON.stringify(nextAssignments)); }} /><span>people</span></label>
             </div>
           </header>
-          <div className="planner-intro-bar"><div><span className="eyebrow muted-eyebrow">A MENU THAT FITS REAL LIFE</span><p>Inspired by the everyday dishes people love across India. Browse the dish, check what goes into it, then make it yours.</p></div><span className="planner-data-note"><Check size={13}/> Recipes & quantities stored in ThaliNest</span></div>
+          <div className="planner-intro-bar"><div><span className="eyebrow muted-eyebrow">A MENU THAT FITS REAL LIFE</span><p>Inspired by familiar everyday dishes from across India. Browse the dish, check what goes into it, then make it yours.</p></div><span className="planner-data-note"><Check size={13}/> Recipes & quantities stored in ThaliNest</span></div>
           {preferences.region && <p className="planner-diversity-note">Starting with {preferences.region} dishes. Suggestions widen across India when local options run out.</p>}
           {planError && <p className="form-message form-error" role="alert">{planError}</p>}
           {planLoading ? <div className="empty-state planner-loading"><CalendarDays size={24}/><strong>Setting your table</strong><span>Loading the meals in your week.</span></div> : <>
@@ -717,9 +759,7 @@ function App() {
           </>}
           <div className="planner-bottom-actions"><button className="button button-light" onClick={() => void saveWeeklyPlan()} disabled={planSaving || planLoading || !planAssignments.length}>{planSaving ? "Saving…" : "Save weekly plan"}</button><button className="button button-primary" onClick={() => void createGroceryList()} disabled={groceryLoading || planLoading || !planAssignments.length}>{groceryLoading ? "Calculating…" : "Build my grocery list"} <ArrowRight size={16}/></button></div>
           <p className="sheet-footnote planner-sync-note">{authUser ? "Your weekly menu syncs to your ThaliNest account when you save it." : "Your plan is saved on this device. Sign in to sync it across devices."}</p>
-        </section>}
-
-        {activeTab === "shop" && <section className="page-section">
+        </section>}{activeTab === "shop" && <section className="page-section">
           <div className="page-title-row"><div><span className="eyebrow muted-eyebrow">FROM YOUR WEEKLY PLAN</span><h1>Grocery basket</h1><p>Combined quantities, with pantry stock deducted for signed-in accounts.</p></div><span className="soft-badge"><ShoppingBasket size={14}/> {itemsToBuy} to buy</span></div>
           <div className="demo-alert"><span className="demo-dot" /> Starter recipe quantities are estimates for planning. Review them before relying on them for shopping.</div>
           {groceryError && <p className="form-message form-error" role="alert">{groceryError}</p>}
@@ -728,53 +768,41 @@ function App() {
             {pantryError && <p className="form-message form-error" role="alert">{pantryError}</p>}
             <div className="pantry-entry-row">
               <label className="pantry-field pantry-ingredient-field">Ingredient
-                <select value={pantryIngredientChoice} onChange={(event) => { setPantryIngredientChoice(event.target.value); const chosen = pantryIngredientOptions.find((item) => (item.id ?? `local:${item.name}`) === event.target.value); if (chosen) setPantryUnit(chosen.defaultUnit); }}>
+                <select value={pantryIngredientChoice} onChange={(event) => { setPantryIngredientChoice(event.target.value); const option = pantryIngredientOptions.find((item) => (item.id ?? `local:${item.name}`) === event.target.value); if (option) setPantryUnit(option.defaultUnit); }}>
                   {pantryIngredientOptions.map((item) => <option key={item.id ?? item.name} value={item.id ?? `local:${item.name}`}>{item.name}</option>)}
                 </select>
               </label>
-              <label className="pantry-field">Quantity<input type="number" min="0.01" step="any" value={pantryQuantity} onChange={(event) => setPantryQuantity(event.target.value)}/></label>
-              <label className="pantry-field">Unit<select value={pantryUnit} onChange={(event) => setPantryUnit(event.target.value)}>{["g","kg","ml","l","pcs","tbsp","tsp"].map((unit) => <option key={unit}>{unit}</option>)}</select></label>
-              <button className="button button-primary" onClick={() => void savePantryItem()} disabled={pantrySaving}>{pantrySaving ? "Saving…" : "Add stock"} <Plus size={15}/></button>
+              <label className="pantry-field">Quantity<input type="number" min="0.01" step="0.01" value={pantryQuantity} onChange={(event) => setPantryQuantity(event.target.value)} /></label>
+              <label className="pantry-field">Unit<select value={pantryUnit} onChange={(event) => setPantryUnit(event.target.value)}><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="l">L</option><option value="piece">piece</option></select></label>
+              <button className="button button-primary pantry-add-button" onClick={() => void addPantryStock()} disabled={pantrySaving || pantryLoading || !pantryIngredientChoice}>{pantrySaving ? "Adding…" : <><Plus size={15}/> Add</>}</button>
             </div>
-            {pantryLoading && <p className="sheet-footnote">Loading your pantry…</p>}
-            <div className="pantry-stock-list">{pantryItems.map((item) => <div className="pantry-stock-row" key={item.id}><div><strong>{item.name}</strong><small>{formatQuantity(item.quantity)} {item.unit}</small></div><button className="text-action" onClick={() => void removePantryItem(item)}>Remove</button></div>)}</div>
+            {pantryLoading ? <p className="pantry-empty">Loading pantry stock…</p> : pantryItems.length ? <div className="pantry-stock-list">{pantryItems.map((item) => <div className="pantry-stock-row" key={item.id}><span className="pantry-stock-name"><strong>{item.name}</strong><small>{item.category}</small></span><strong className="pantry-stock-quantity">{formatQuantity(item.quantity)} {item.unit}</strong><button className="icon-button pantry-remove-button" onClick={() => void removePantryStock(item)} aria-label={`Remove ${item.name} from pantry`}><X size={15}/></button></div>)}</div> : <p className="pantry-empty">Nothing in your pantry yet. Add ingredients you already have at home.</p>}
+            <p className="pantry-footnote">{authUser ? "Pantry stock is saved to your ThaliNest account." : "Preview mode: pantry stock is saved on this device. Sign in to sync it across devices."} Recalculate your grocery list after changing pantry stock.</p>
           </section>
-          <section className="shopping-list-panel">
-            <div className="shopping-list-heading"><div><span className="eyebrow muted-eyebrow">READY FOR THE MARKET</span><h2>Your shopping list</h2><p>{shoppingItems.length ? "Tick off ingredients as you shop." : "Build a list from your weekly menu to see what you need."}</p></div><span className="shopping-count">{itemsToBuy} left</span></div>
-            {shoppingItems.length ? <div className="shopping-items">{shoppingItems.map((item) => <label className={item.isPurchased ? "shopping-item is-purchased" : "shopping-item"} key={item.id}><input type="checkbox" checked={item.isPurchased} onChange={() => void toggleGroceryItem(item)}/><span className="shopping-item-copy"><strong>{item.name}</strong><small>{item.category}</small></span><span className="shopping-item-quantity">{formatQuantity(item.quantity)} {item.unit}</span></label>)}</div> : <div className="empty-state"><ShoppingCart size={28}/><strong>Your basket is ready</strong><span>Plan meals for your household, then build a combined grocery list.</span><button className="button button-primary" onClick={() => setActiveTab("plan")}>Go to meal plan</button></div>}
-          </section>
+          <div className="grocery-toolbar"><span>{shoppingItems.length ? `${shoppingItems.length} ingredients in this list` : "No grocery list calculated yet"}</span><button className="button button-primary button-small" onClick={() => void createGroceryList()} disabled={groceryLoading || planLoading || !planAssignments.length}>{groceryLoading ? "Calculating…" : "Recalculate list"}</button></div>
+          {shoppingItems.length ? <div className="grocery-list">{shoppingItems.map((item) => <label className={`grocery-row ${item.isPurchased ? "grocery-checked" : ""} ${item.inPantry ? "grocery-in-pantry" : ""}`} key={item.id}><input type="checkbox" checked={item.isPurchased} onChange={() => void toggleGroceryItem(item)} /><span className="custom-check"><Check size={13}/></span><span className="grocery-name"><strong>{item.name}</strong><small>{item.category}{item.inPantry ? " · In pantry" : ""}</small></span><span className="grocery-qty">{item.inPantry ? "In pantry" : `${formatQuantity(item.quantity)} ${item.unit}`}</span></label>)}</div> : <div className="empty-state"><ShoppingBasket size={28}/><strong>Your grocery list is empty</strong><span>Add dishes to your weekly planner, then calculate the combined ingredients here.</span><button className="button button-primary" onClick={() => setActiveTab("plan")}>Open meal planner</button></div>}
+          <div className="inline-note platform-note"><ShoppingCart size={18}/><div><strong>Live grocery platform prices are not connected</strong><span>ThaliNest currently calculates ingredients and pantry deductions. It does not show invented stock or price comparisons, or add items to external carts.</span></div></div>
         </section>}
 
-        {activeTab === "saved" && <section className="page-section"><div className="page-title-row"><div><span className="eyebrow muted-eyebrow">YOUR COLLECTION</span><h1>Saved dishes</h1><p>Your bookmarked home-style favourites.</p></div><span className="soft-badge"><Bookmark size={14}/> {savedRecipes.length} saved</span></div><div className="recipe-grid">{savedRecipes.map(renderRecipeCard)}{!savedRecipes.length && <div className="empty-state"><Bookmark size={28}/><strong>No saved dishes yet</strong><span>Save recipes from Explore to keep them close.</span><button className="button button-primary" onClick={() => setActiveTab("explore")}>Explore recipes</button></div>}</div></section>}
+        {activeTab === "saved" && <section className="page-section">
+          <div className="page-title-row"><div><span className="eyebrow muted-eyebrow">YOUR COLLECTION</span><h1>Saved dishes</h1><p>Your favourite recipes in one place.</p></div><span className="soft-badge"><Bookmark size={14}/> {savedRecipes.length} saved</span></div>
+          <div className="recipe-grid">{savedRecipes.map(renderRecipeCard)}{!savedRecipes.length && <div className="empty-state"><Heart size={28}/><strong>No saved dishes yet</strong><span>Tap the bookmark on any recipe to keep it here.</span><button className="button button-primary" onClick={() => setActiveTab("home")}>Explore recipes</button></div>}</div>
+        </section>}
       </main>
 
       <nav className="bottom-nav" aria-label="Main navigation">
-        <button type="button" className={activeTab === "home" ? "is-active" : ""} onClick={() => setActiveTab("home")}><Home size={18}/><span>Home</span></button>
-        <button type="button" className={activeTab === "explore" ? "is-active" : ""} onClick={() => setActiveTab("explore")}><Compass size={18}/><span>Explore</span></button>
-        <button type="button" className={activeTab === "plan" ? "is-active" : ""} onClick={() => setActiveTab("plan")}><CalendarDays size={18}/><span>Plan</span></button>
-        <button type="button" className={activeTab === "shop" ? "is-active" : ""} onClick={() => setActiveTab("shop")}><ShoppingBasket size={18}/><span>Shop</span></button>
-        <button type="button" className={activeTab === "saved" ? "is-active" : ""} onClick={() => setActiveTab("saved")}><Bookmark size={18}/><span>Saved</span></button>
+        {([{id:"home" as const,label:"Home",icon:Home},{id:"explore" as const,label:"Explore",icon:Compass},{id:"plan" as const,label:"Plan",icon:CalendarDays},{id:"shop" as const,label:"Shop",icon:ShoppingCart},{id:"saved" as const,label:"Saved",icon:Bookmark}]).map((item) => {
+          const Icon = item.icon;
+          return <button key={item.id} className={activeTab === item.id ? "nav-active" : ""} onClick={() => setActiveTab(item.id)} aria-current={activeTab === item.id ? "page" : undefined}><span className="nav-icon-wrap"><Icon size={20}/></span><span className="nav-label">{item.label}</span></button>;
+        })}
       </nav>
 
       {filterOpen && <div className="sheet-backdrop" role="presentation" onClick={() => setFilterOpen(false)}>
         <section className="filter-sheet" role="dialog" aria-modal="true" aria-labelledby="filter-title" onClick={(event) => event.stopPropagation()}>
-          <div className="sheet-handle" />
-          <div className="sheet-heading"><div><span className="eyebrow muted-eyebrow">YOUR FOOD IDENTITY</span><h2 id="filter-title">Cook what you love</h2><p>Choose a starting region and cuisine. You can always explore beyond it.</p></div><button className="icon-button" onClick={() => setFilterOpen(false)} aria-label="Close"><X size={20}/></button></div>
-          <label className="field-label">Region
-            <select value={draftPreferences.region} onChange={(event) => setDraftPreferences((current) => ({ ...current, region: event.target.value, cuisine: "" }))}>
-              <option value="">All India</option>{regionNames.map((region) => <option key={region}>{region}</option>)}
-            </select>
-          </label>
-          <label className="field-label">Cuisine
-            <select value={draftPreferences.cuisine} onChange={(event) => setDraftPreferences((current) => ({ ...current, cuisine: event.target.value }))}>
-              <option value="">Every cuisine</option>{cuisineNames.map((cuisine) => <option key={cuisine}>{cuisine}</option>)}
-            </select>
-          </label>
-          <label className="field-label">Food preference
-            <select value={draftPreferences.foodType} onChange={(event) => setDraftPreferences((current) => ({ ...current, foodType: event.target.value }))}>
-              <option value="all">Everything</option><option value="vegetarian">Vegetarian</option><option value="egg">With egg</option><option value="non_vegetarian">Non-vegetarian</option>
-            </select>
-          </label>
+          <div className="sheet-handle"/><div className="sheet-title"><div><span className="eyebrow muted-eyebrow">PERSONALISE DISCOVERY</span><h2 id="filter-title">Food preferences</h2></div><button className="icon-button" onClick={() => setFilterOpen(false)} aria-label="Close"><X size={20}/></button></div>
+          <label className="field-label">Food region<select value={draftPreferences.region} onChange={(e) => setDraftPreferences((p) => ({ ...p, region: e.target.value, cuisine: "" }))}><option value="">All India</option>{regionNames.map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">Cuisine<select value={draftPreferences.cuisine} onChange={(e) => { const selectedName = e.target.value, selected = cuisineOptions.find((item) => item.name === selectedName), parentState = stateOptions.find((item) => item.id === selected?.state_id), parentRegion = regionOptions.find((item) => item.id === parentState?.region_id); setDraftPreferences((p) => ({ ...p, cuisine: selectedName, region: parentRegion?.name ?? p.region })); }}><option value="">Any cuisine</option>{cuisineNames.map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="field-label">Food preference<select value={draftPreferences.foodType} onChange={(e) => setDraftPreferences((p) => ({ ...p, foodType: e.target.value }))}><option value="all">All food types</option><option value="vegetarian">Vegetarian</option><option value="egg">Egg</option><option value="non_vegetarian">Non-vegetarian</option></select></label>
           <div className="location-preference-row"><span>{locationStatus === "ready" && locationRegion ? "Device location suggests " + locationRegion + "." : "Use your device location for a regional starting point."}</span><button type="button" className="text-action" onClick={() => requestLocationBasedRegion(true)}>Use my location</button></div>
           <div className="sheet-actions"><button className="button button-light" onClick={() => { setDraftPreferences(initialPreferences); setPreferences(initialPreferences); setRegionPreferenceManual(true); }}>All India</button><button className="button button-primary" onClick={() => { setPreferences(draftPreferences); setRegionPreferenceManual(true); setFilterOpen(false); notify("Your food preferences have been saved."); }}>Save preferences</button></div>
           <p className="sheet-footnote">Your selections are remembered on this device. You can change them whenever you like.</p>
@@ -819,4 +847,5 @@ function App() {
     </div>
   );
 }
+
 export default App;
