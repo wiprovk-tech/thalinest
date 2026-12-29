@@ -81,7 +81,7 @@ async function commonsCandidates(recipe) {
     return [{
       fileTitle: page.title,
       descriptionPage: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replaceAll(' ', '_'))}`,
-      downloadUrl: info.url,
+      downloadUrl: info.thumburl || info.url,
       mime: info.mime,
       bytes: info.size,
       license,
@@ -142,6 +142,20 @@ async function ensureBucket(supabase) {
   if (error && !/already exists|duplicate/i.test(error.message)) throw error;
 }
 
+async function fetchWithRetry(url, options = {}, label = 'resource') {
+  let response;
+  for (let attempt = 0; attempt < 7; attempt++) {
+    response = await fetch(url, options);
+    if (response.status !== 429 && response.status !== 503) return response;
+    if (attempt === 6) break;
+    const retryAfter = Number(response.headers.get('retry-after') || 0);
+    const delay = retryAfter > 0 ? retryAfter * 1000 : Math.min(120000, 10000 * (2 ** attempt));
+    console.warn(`${label}: HTTP ${response.status}; respecting rate limit and retrying in ${Math.ceil(delay / 1000)}s`);
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+  return response;
+}
+
 async function applyManifest() {
   const file = arg('--apply', MANIFEST);
   const manifest = JSON.parse(await readFile(file, 'utf8'));
@@ -164,10 +178,17 @@ async function applyManifest() {
         !candidate.descriptionPage || !candidate.downloadUrl || !ALLOWED_MIME.has(candidate.mime)) {
       throw new Error(`Candidate metadata failed safety checks: ${entry.recipeName}`);
     }
-    const download = await fetch(candidate.downloadUrl, {
-      headers: { 'User-Agent': 'ThaliNestRecipeImageResearch/1.0 (licensed image download)' },
-    });
-    if (!download.ok) throw new Error(`Image download failed for ${entry.recipeName}: HTTP ${download.status}`);
+    let download;
+    try {
+      download = await fetchWithRetry(candidate.downloadUrl, {
+        headers: { 'User-Agent': 'ThaliNestRecipeImageResearch/1.0 (licensed image download; https://thalinest.in)' },
+      }, entry.recipeName);
+      if (!download?.ok) throw new Error(`HTTP ${download?.status ?? 'no response'}`);
+    } catch (error) {
+      skipped++;
+      console.warn(`Skipped for retry on a later run (download unavailable): ${entry.recipeName}: ${error.message}`);
+      continue;
+    }
     const mime = (download.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     if (mime !== candidate.mime || !ALLOWED_MIME.has(mime)) {
       throw new Error(`Unexpected image content type for ${entry.recipeName}: ${mime}`);
