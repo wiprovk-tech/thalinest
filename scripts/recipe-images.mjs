@@ -113,7 +113,7 @@ async function discover() {
     source: 'Wikimedia Commons API',
     reviewInstructions: 'Inspect each candidate photograph and its file page. Set entry.approved=true and candidate.approved=true for exactly one suitable candidate per recipe. Do not approve a mismatched image.',
     entries,
-  }, null, 2) + '\\n');
+  }, null, 2) + '\n');
   console.log(`Wrote ${MANIFEST}. Nothing has been uploaded or changed in the database.`);
 }
 
