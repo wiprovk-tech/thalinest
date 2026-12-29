@@ -1,4 +1,4 @@
-name: Populate recipe photos
+name: Populate dish photos
 
 on:
   push:
@@ -9,21 +9,21 @@ on:
   workflow_dispatch:
     inputs:
       limit:
-        description: 'Maximum published recipes to process (1–60)'
+        description: 'Maximum missing-image rows per table (1–250)'
         required: false
-        default: '60'
+        default: '250'
 
 permissions:
   contents: read
 
 concurrency:
-  group: thalinest-recipe-images
+  group: thalinest-dish-images
   cancel-in-progress: false
 
 jobs:
   upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -34,129 +34,20 @@ jobs:
           node-version: '22'
 
       - name: Install project dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Find openly licensed Commons photos
+      - name: Search Openverse, download, upload and map image URLs
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/recipe-images.mjs --discover --limit "${{ inputs.limit || '60' }}"
+          IMAGE_LIMIT: ${{ inputs.limit || '250' }}
+        run: node scripts/recipe-images.mjs
 
-      - name: Select only strong dish-name matches
-        run: |
-          node --input-type=module <<'NODE'
-          import { readFile, writeFile } from 'node:fs/promises';
-          const path = 'recipe-image-candidates.json';
-          const manifest = JSON.parse(await readFile(path, 'utf8'));
-          const aliases = {
-            'Andaman Coconut Fish Curry': ['Andaman fish curry', 'coconut fish curry'],
-            'Assamese Khar with Raw Papaya': ['papaya khar', 'khar Assamese'],
-            'Awadhi Mutton Dum Biryani': ['Awadhi biryani', 'mutton dum biryani'],
-            'Chana Madra': ['Himachali madra'],
-            'Chandigarh Naan with Chana': ['chole naan', 'chana naan'],
-            'Dadra & Nagar Haveli Suran Bhaji': ['suran bhaji', 'elephant foot yam'],
-            'Dhuska': ['Jharkhand dhuska'],
-            'Faraa': ['Fara rice dumpling', 'Chhattisgarhi fara'],
-            'Garhwali Chainsoo': ['Chainsoo', 'Pahadi chainsoo'],
-            'Goan Fish Curry (Xitt Kodi)': ['Goan fish curry', 'xitt kodi'],
-            'Gujarati Dal Dhokli': ['Dal dhokli'],
-            'Gutti Vankaya Kura': ['Gutti vankaya', 'stuffed brinjal Andhra'],
-            'Haryanvi Bajra Roti with Bathua Raita': ['bajra roti', 'bathua raita'],
-            'Khasi Jadoh': ['Jadoh', 'Khasi rice pork'],
-            'Kongunadu Arisi Paruppu Sadam': ['arisi paruppu sadam'],
-            'Kuzhi Paniyaram': ['Kuzhi paniyaram', 'Kuzhi appam'],
-            'Ladakhi Paba with Tangtur': ['Ladakhi paba', 'paba tangtur'],
-            'Lakshadweep Kilanji': ['Kilanji'],
-            'Lakshadweep Maas Riha': ['Maas riha'],
-            'Malwa Bhutte ka Kees': ['Bhutte ka kees', 'Indori bhutte ka kees'],
-            'Manipuri Vegetable Eromba': ['Eromba', 'Manipuri eromba'],
-            'Methi Thepla': ['Methi thepla', 'fenugreek thepla'],
-            'Mizo Vegetable Bai': ['Mizo bai', 'bai vegetable stew'],
-            'Monpa Zan Millet Porridge': ['Monpa zan', 'zan millet porridge'],
-            'Neer Dosa': ['Neer dosa'],
-            'Old Delhi Nalli Nihari': ['Nalli nihari', 'Delhi nihari'],
-            'Pesarattu': ['Pesara attu'],
-            'Puducherry Kari Meen Varuval': ['Kari meen varuval'],
-            'Puttu with Kadala Curry': ['Puttu kadala curry'],
-            'Sarva Pindi': ['Sarva pindi'],
-            'Sattu Paratha': ['Bihari sattu paratha'],
-            'Seasonal Vegetable Poriyal': ['vegetable poriyal'],
-            'Seasonal Vegetable Sabzi': ['mixed vegetable sabzi'],
-            'Steamed Rice': ['steamed rice'],
-            'Surti Undhiyu': ['Surti undhiyu', 'Gujarati undhiyu'],
-            'Vegetable Thukpa': ['vegetable thukpa'],
-            'Naga Axone Pork': ['naga smoked pork', 'axone pork'],
-            'Ragi Mudde with Saaru': ['ragi mudde', 'ragi ball saaru'],
-          };
-          const normalize = value => String(value || '').toLowerCase()
-            .replace(/file:/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-          const termsFor = name => {
-            const words = normalize(name).split(/\s+/).filter(Boolean);
-            return words.filter(word => !['with','and','the','regional','style'].includes(word));
-          };
-          let selected = 0;
-          for (const entry of manifest.entries ?? []) {
-            const phrases = [entry.recipeName, ...(aliases[entry.recipeName] ?? [])].map(normalize).filter(Boolean);
-            const candidates = (entry.candidates ?? []).filter(item =>
-              /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
-              item.licenseUrl && item.artist && item.descriptionPage && item.downloadUrl
-            );
-            const matches = candidates.filter(item => {
-              const title = normalize(item.fileTitle);
-              const searchableText = normalize([item.fileTitle, item.description].join(' '));
-              return phrases.some(phrase => searchableText.includes(phrase)) ||
-                termsFor(entry.recipeName).every(term => title.split(' ').includes(term));
-            });
-            // Never upload a generic/loosely related dish photo just because it ranked first.
-            if (matches.length === 1) {
-              entry.approved = true;
-              matches[0].approved = true;
-              selected++;
-            }
-          }
-          await writeFile(path, JSON.stringify(manifest, null, 2));
-          console.log(`Selected ${selected} unique dish-name/alias matches from file titles or descriptions; ambiguous candidates remain unapproved.`);
-          NODE
-
-      - name: Verify Supabase server key type
-        env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          node --input-type=module <<'NODE'
-          const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-          if (key.startsWith('sb_secret_')) {
-            console.log('Supabase server secret key detected.');
-            process.exit(0);
-          }
-          const parts = key.split('.');
-          if (parts.length === 3) {
-            try {
-              const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
-              if (payload.role === 'service_role') {
-                console.log('Legacy Supabase service_role key detected.');
-                process.exit(0);
-              }
-              console.error(`Wrong Supabase key role: ${payload.role || 'unknown'}. Replace SUPABASE_SERVICE_ROLE_KEY with the project's Secret key (sb_secret_...) or legacy service_role key.`);
-              process.exit(1);
-            } catch {}
-          }
-          console.error('SUPABASE_SERVICE_ROLE_KEY is not a recognized Supabase server secret key. Replace it with the project Secret key (sb_secret_...) or legacy service_role key.');
-          process.exit(1);
-          NODE
-
-      - name: Download, upload and verify photos
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/recipe-images.mjs --apply recipe-image-candidates.json
-
-      - name: Save image attribution report
+      - name: Save ingestion report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: recipe-image-attribution-report
-          path: recipe-image-candidates.json
+          name: dish-image-ingestion-report
+          path: dish-image-ingestion-report.json
           if-no-files-found: ignore
           retention-days: 90
-
-# Trigger a fresh production photo-ingestion pass after the alias matching update.

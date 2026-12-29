@@ -1,276 +1,167 @@
 #!/usr/bin/env node
-/**
- * Discover openly licensed Wikimedia Commons images for published recipes,
- * then upload only manually approved candidates to Supabase Storage.
- *
- * Required environment:
- *   SUPABASE_URL
- *   SUPABASE_SERVICE_ROLE_KEY (server-side only; never commit or expose)
- *
- * Usage:
- *   node scripts/recipe-images.mjs --discover --limit 12
- *   # Review recipe-image-candidates.json and set approved: true only where
- *   # the actual photograph matches the dish and the licence is acceptable.
- *   node scripts/recipe-images.mjs --apply recipe-image-candidates.json
- */
 import { createClient } from '@supabase/supabase-js';
-import { readFile, writeFile } from 'node:fs/promises';
 
 const BUCKET = 'dish-images';
-const MANIFEST = 'recipe-image-candidates.json';
 const MAX_BYTES = 8 * 1024 * 1024;
-const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const LICENSE_OK = /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i;
-
-// Search aliases improve Commons recall without relaxing the dish-name approval rule.
-const DISH_ALIASES = {
-  'Andaman Coconut Fish Curry': ['Andaman fish curry', 'coconut fish curry'],
-  'Assamese Khar with Raw Papaya': ['papaya khar', 'khar Assamese'],
-  'Awadhi Mutton Dum Biryani': ['Awadhi biryani', 'mutton dum biryani'],
-  'Chana Madra': ['Chana madra', 'Himachali madra'],
-  'Chandigarh Naan with Chana': ['chole naan', 'chana naan'],
-  'Dadra & Nagar Haveli Suran Bhaji': ['suran bhaji', 'elephant foot yam curry'],
-  'Dhuska': ['Dhuska', 'Jharkhand dhuska'],
-  'Faraa': ['Fara rice dumpling', 'Chhattisgarhi fara'],
-  'Garhwali Chainsoo': ['Chainsoo', 'Pahadi chainsoo'],
-  'Goan Fish Curry (Xitt Kodi)': ['Goan fish curry', 'xitt kodi'],
-  'Gujarati Dal Dhokli': ['Dal dhokli', 'Gujarati dal dhokli'],
-  'Gutti Vankaya Kura': ['Gutti vankaya', 'stuffed brinjal Andhra'],
-  'Haryanvi Bajra Roti with Bathua Raita': ['bajra roti', 'bathua raita'],
-  'Khasi Jadoh': ['Jadoh', 'Khasi rice pork'],
-  'Kongunadu Arisi Paruppu Sadam': ['arisi paruppu sadam', 'Kongunadu rice dal'],
-  'Kuzhi Paniyaram': ['Kuzhi paniyaram', 'Kuzhi appam'],
-  'Ladakhi Paba with Tangtur': ['Ladakhi paba', 'paba tangtur'],
-  'Lakshadweep Kilanji': ['Kilanji', 'Lakshadweep kilanji'],
-  'Lakshadweep Maas Riha': ['Maas riha', 'Lakshadweep fish curry'],
-  'Malwa Bhutte ka Kees': ['Bhutte ka kees', 'Indori bhutte ka kees'],
-  'Manipuri Vegetable Eromba': ['Eromba', 'Manipuri eromba'],
-  'Methi Thepla': ['Methi thepla', 'fenugreek thepla'],
-  'Mizo Vegetable Bai': ['Mizo bai', 'bai vegetable stew'],
-  'Monpa Zan Millet Porridge': ['Monpa zan', 'zan millet porridge'],
-  'Neer Dosa': ['Neer dosa', 'Mangalorean neer dosa'],
-  'Old Delhi Nalli Nihari': ['Nalli nihari', 'Delhi nihari'],
-  'Pesarattu': ['Pesarattu', 'pesara attu'],
-  'Puducherry Kari Meen Varuval': ['Kari meen varuval', 'fish fry Tamil'],
-  'Puttu with Kadala Curry': ['Puttu', 'puttu kadala curry'],
-  'Sarva Pindi': ['Sarva pindi', 'sakinalu pancake'],
-  'Sattu Paratha': ['Sattu paratha', 'Bihari sattu paratha'],
-  'Seasonal Vegetable Poriyal': ['vegetable poriyal', 'Tamil poriyal'],
-  'Seasonal Vegetable Sabzi': ['Indian vegetable sabzi', 'mixed vegetable sabzi'],
-  'Steamed Rice': ['steamed rice', 'cooked white rice'],
-  'Surti Undhiyu': ['Surti undhiyu', 'Gujarati undhiyu'],
-  'Vegetable Thukpa': ['vegetable thukpa', 'Tibetan thukpa'],
-  'Naga Axone Pork': ['naga smoked pork', 'axone pork'],
-  'Ragi Mudde with Saaru': ['ragi mudde', 'ragi ball saaru'],
+const MIME_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const LICENSES = new Set(['cc0', 'by', 'by-sa', 'pdm']);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const required = name => {
+  if (!process.env[name]) throw new Error('Missing environment variable: ' + name);
+  return process.env[name];
 };
+const normalize = value => String(value || '').toLowerCase()
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const meaningful = value => normalize(value).split(/\s+/)
+  .filter(w => w.length > 2 && !['the','with','and','style','indian','dish','food','recipe'].includes(w));
 
-function arg(name, fallback) {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] : fallback;
-}
-function has(name) { return process.argv.includes(name); }
-function plain(value = '') {
-  return String(value).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-}
-function extension(mime) {
-  return mime === 'image/jpeg' ? 'jpg' : mime === 'image/png' ? 'png' : 'webp';
-}
-function requiredEnv(name) {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing environment variable: ${name}`);
-  return value;
-}
-async function commonsCandidates(recipe) {
-  const url = new URL('https://commons.wikimedia.org/w/api.php');
-  url.search = new URLSearchParams({
-    action: 'query',
-    generator: 'search',
-    gsrsearch: [recipe.name, ...(DISH_ALIASES[recipe.name] ?? [])].map(value => '"' + value + '"').join(' OR '),
-    gsrnamespace: '6',
-    gsrlimit: '8',
-    prop: 'imageinfo',
-    iiprop: 'url|mime|size|extmetadata',
-    iiurlwidth: '1200',
-    format: 'json',
-    origin: '*',
-  });
+async function request(url, options = {}) {
   let response;
-  for (let attempt = 0; attempt < 7; attempt++) {
-    response = await fetch(url, {
-      headers: {
-        'User-Agent': 'ThaliNestRecipeImageResearch/1.0 (recipe image attribution and licensing review; contact: thalinest.in)',
-      },
-    });
-    if (response.status !== 429 && response.status < 500) break;
-    if (attempt === 6) break;
-    const retryAfter = Number(response.headers.get('retry-after') || 0);
-    const delay = retryAfter > 0 ? retryAfter * 1000 : Math.min(60000, 3000 * (2 ** attempt));
-    console.warn(`Wikimedia rate limit/server response ${response.status}; retrying in ${Math.ceil(delay / 1000)}s`);
-    await new Promise(resolve => setTimeout(resolve, delay));
-  }
-  if (!response?.ok) throw new Error(`Commons search failed (${response?.status ?? 'no response'}) for ${recipe.name}`);
-  const payload = await response.json();
-  return Object.values(payload.query?.pages ?? {}).flatMap(page => {
-    const info = page.imageinfo?.[0];
-    if (!info || !ALLOWED_MIME.has(info.mime) || info.size > MAX_BYTES) return [];
-    const meta = info.extmetadata ?? {};
-    const license = plain(meta.LicenseShortName?.value);
-    const licenseUrl = plain(meta.LicenseUrl?.value);
-    const description = plain(meta.ImageDescription?.value || meta.ObjectName?.value || '');
-    const artist = plain(meta.Artist?.value || meta.Credit?.value);
-    if (!LICENSE_OK.test(license) || !licenseUrl || !artist || !info.url) return [];
-    return [{
-      fileTitle: page.title,
-      description,
-      descriptionPage: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replaceAll(' ', '_'))}`,
-      downloadUrl: info.thumburl || info.url,
-      mime: info.mime,
-      bytes: info.size,
-      license,
-      licenseUrl,
-      artist,
-      credit: artist,
-      approved: false,
-    }];
-  });
-}
-
-async function discover() {
-  const supabase = createClient(requiredEnv('SUPABASE_URL'), requiredEnv('SUPABASE_SERVICE_ROLE_KEY'), {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const limit = Math.max(1, Math.min(60, Number(arg('--limit', '12')) || 12));
-  const { data: recipes, error } = await supabase.from('recipes')
-    .select('id,name,slug,image_url,image_status')
-    .eq('is_published', true)
-    .is('image_url', null)
-    .order('name')
-    .limit(limit);
-  if (error) throw error;
-
-  const entries = [];
-  for (const recipe of recipes ?? []) {
-    try {
-      const candidates = await commonsCandidates(recipe);
-      entries.push({ recipeId: recipe.id, recipeName: recipe.name, slug: recipe.slug, approved: false, candidates });
-      console.log(`Found ${candidates.length} licence-screened candidates: ${recipe.name}`);
-    } catch (error) {
-      entries.push({ recipeId: recipe.id, recipeName: recipe.name, slug: recipe.slug, approved: false, candidates: [], discoveryError: error.message });
-      console.warn(`Could not search ${recipe.name}: ${error.message}`);
-    }
-    // Be polite to Commons and avoid bursty requests.
-    await new Promise(resolve => setTimeout(resolve, 1800));
-  }
-  await writeFile(MANIFEST, JSON.stringify({
-    generatedAt: new Date().toISOString(),
-    source: 'Wikimedia Commons API',
-    reviewInstructions: 'Inspect each candidate photograph and its file page. Set entry.approved=true and candidate.approved=true for exactly one suitable candidate per recipe. Do not approve a mismatched image.',
-    entries,
-  }, null, 2) + '\n');
-  console.log(`Wrote ${MANIFEST}. Nothing has been uploaded or changed in the database.`);
-}
-
-async function ensureBucket(supabase) {
-  const { data: existing, error: getError } = await supabase.storage.getBucket(BUCKET);
-  if (!getError && existing) return;
-  if (getError && getError.statusCode !== '404' && getError.status !== 404) {
-    throw new Error(`Could not inspect Storage bucket: ${getError.message}`);
-  }
-  const { error } = await supabase.storage.createBucket(BUCKET, {
-    public: true,
-    fileSizeLimit: MAX_BYTES,
-    allowedMimeTypes: [...ALLOWED_MIME],
-  });
-  if (error && !/already exists|duplicate/i.test(error.message)) throw error;
-}
-
-async function fetchWithRetry(url, options = {}, label = 'resource') {
-  let response;
-  for (let attempt = 0; attempt < 7; attempt++) {
-    response = await fetch(url, options);
-    if (response.status !== 429 && response.status !== 503) return response;
-    if (attempt === 6) break;
-    const retryAfter = Number(response.headers.get('retry-after') || 0);
-    const delay = retryAfter > 0 ? retryAfter * 1000 : Math.min(120000, 10000 * (2 ** attempt));
-    console.warn(`${label}: HTTP ${response.status}; respecting rate limit and retrying in ${Math.ceil(delay / 1000)}s`);
-    await new Promise(resolve => setTimeout(resolve, delay));
+  for (let attempt = 0; attempt < 6; attempt++) {
+    response = await fetch(url, { ...options, headers: {
+      'User-Agent': 'ThaliNestDishImageIndexer/1.0 (https://thalinest.in)',
+      ...(options.headers || {}),
+    }});
+    if (response.status !== 429 && response.status < 500) return response;
+    await wait(Math.min(60000, 2000 * (2 ** attempt)));
   }
   return response;
 }
 
-async function applyManifest() {
-  const file = arg('--apply', MANIFEST);
-  const manifest = JSON.parse(await readFile(file, 'utf8'));
-  const supabase = createClient(requiredEnv('SUPABASE_URL'), requiredEnv('SUPABASE_SERVICE_ROLE_KEY'), {
+function scoreResult(result, dish) {
+  const title = normalize(result.title);
+  const tags = (result.tags || []).map(t => normalize(t.name)).join(' ');
+  const text = title + ' ' + tags;
+  const terms = meaningful(dish);
+  if (!terms.length) return 0;
+  const hits = terms.filter(term => text.includes(term));
+  const exact = title.includes(normalize(dish)) ? 8 : 0;
+  const phrase = terms.length > 1 && text.includes(terms.join(' ')) ? 5 : 0;
+  return exact + phrase + hits.length * 2 + (result.width >= 700 && result.height >= 500 ? 1 : 0);
+}
+
+async function searchOpenverse(name, localName, description, ingredients) {
+  const queries = [
+    [name, localName].filter(Boolean).join(' '),
+    [name, 'Indian food'].join(' '),
+  ];
+  let all = [];
+  for (const q of [...new Set(queries)]) {
+    const url = new URL('https://api.openverse.org/v1/images/');
+    url.search = new URLSearchParams({
+      q, license: 'cc0,by,by-sa,pdm', page_size: '20',
+      mature: 'false', filter_dead: 'true',
+    });
+    const response = await request(url);
+    if (!response.ok) throw new Error('Openverse HTTP ' + response.status + ' for ' + name);
+    const payload = await response.json();
+    all.push(...(payload.results || []));
+    await wait(250);
+  }
+  const seen = new Set();
+  return all.map(item => ({ ...item, _score: scoreResult(item, name) }))
+    .filter(item => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return LICENSES.has(String(item.license || '').toLowerCase()) &&
+        item.url && item.foreign_landing_url &&
+        ['jpg','jpeg','png','webp'].includes(String(item.filetype || '').toLowerCase()) &&
+        item._score >= 2 &&
+        (!item.filesize || item.filesize <= MAX_BYTES);
+    })
+    .sort((a,b) => b._score - a._score);
+}
+
+async function ensureBucket(supabase) {
+  const { data, error } = await supabase.storage.getBucket(BUCKET);
+  if (!error && data) return;
+  if (error && error.statusCode !== '404' && error.status !== 404) throw error;
+  const { error: createError } = await supabase.storage.createBucket(BUCKET, {
+    public: true, fileSizeLimit: MAX_BYTES,
+    allowedMimeTypes: Object.keys(MIME_EXT),
+  });
+  if (createError && !/already exists|duplicate/i.test(createError.message)) throw createError;
+}
+
+async function uploadOne(supabase, table, row, candidate) {
+  const response = await request(candidate.url);
+  if (!response.ok) throw new Error('Image download HTTP ' + response.status);
+  const mime = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();
+  if (!MIME_EXT[mime]) throw new Error('Unsupported image MIME: ' + mime);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_BYTES) throw new Error('Image outside size limit');
+  const path = table + '/' + row.id + '.' + MIME_EXT[mime];
+  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, bytes, {
+    contentType: mime, cacheControl: '31536000', upsert: true,
+  });
+  if (uploadError) throw uploadError;
+  const { data: publicData } = supabase.storage.from(BUCKET).getPublicUrl(path);
+  const check = await request(publicData.publicUrl, { method: 'HEAD' });
+  if (!check.ok || !(check.headers.get('content-type') || '').startsWith('image/')) {
+    throw new Error('Public URL verification failed: HTTP ' + check.status);
+  }
+  const credit = candidate.creator || 'Unknown creator';
+  const license = String(candidate.license || '').toUpperCase() +
+    (candidate.license_version ? ' ' + candidate.license_version : '');
+  const update = {
+    image_url: publicData.publicUrl,
+    image_alt: row.name + ' — Indian regional dish',
+    image_credit: credit,
+    image_source_url: candidate.foreign_landing_url,
+    image_license: license + ' — ' + candidate.license_url,
+    image_status: 'needs_review',
+  };
+  const { error: updateError } = await supabase.from(table).update(update)
+    .eq('id', row.id).is('image_url', null);
+  if (updateError) throw updateError;
+  return { path, url: publicData.publicUrl, title: candidate.title, license, score: candidate._score };
+}
+
+async function main() {
+  const limit = Math.max(1, Math.min(500, Number(process.env.IMAGE_LIMIT || 300)));
+  const supabase = createClient(required('SUPABASE_URL'), required('SUPABASE_SERVICE_ROLE_KEY'), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   await ensureBucket(supabase);
-  let uploaded = 0;
-  let skipped = 0;
-
-  for (const entry of manifest.entries ?? []) {
-    const approved = (entry.candidates ?? []).filter(candidate => candidate.approved === true);
-    if (entry.approved !== true || approved.length !== 1) {
-      skipped++;
-      console.log(`Skipped (needs exactly one manually approved candidate): ${entry.recipeName}`);
-      continue;
-    }
-    const candidate = approved[0];
-    if (!LICENSE_OK.test(candidate.license) || !candidate.licenseUrl || !candidate.artist ||
-        !candidate.descriptionPage || !candidate.downloadUrl || !ALLOWED_MIME.has(candidate.mime)) {
-      throw new Error(`Candidate metadata failed safety checks: ${entry.recipeName}`);
-    }
-    let download;
-    try {
-      download = await fetchWithRetry(candidate.downloadUrl, {
-        headers: { 'User-Agent': 'ThaliNestRecipeImageResearch/1.0 (licensed image download; https://thalinest.in)' },
-      }, entry.recipeName);
-      if (!download?.ok) throw new Error(`HTTP ${download?.status ?? 'no response'}`);
-    } catch (error) {
-      skipped++;
-      console.warn(`Skipped for retry on a later run (download unavailable): ${entry.recipeName}: ${error.message}`);
-      continue;
-    }
-    const mime = (download.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    if (mime !== candidate.mime || !ALLOWED_MIME.has(mime)) {
-      throw new Error(`Unexpected image content type for ${entry.recipeName}: ${mime}`);
-    }
-    const bytes = Buffer.from(await download.arrayBuffer());
-    if (!bytes.length || bytes.length > MAX_BYTES) throw new Error(`Image size outside limit for ${entry.recipeName}`);
-
-    const path = `recipes/${entry.slug}.${extension(mime)}`;
-    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, bytes, {
-      contentType: mime,
-      cacheControl: '31536000',
-      upsert: true,
-    });
-    if (uploadError) throw uploadError;
-
-    const { data: publicData } = supabase.storage.from(BUCKET).getPublicUrl(path);
-    const verify = await fetch(publicData.publicUrl, { method: 'HEAD' });
-    if (!verify.ok || !(verify.headers.get('content-type') || '').startsWith('image/')) {
-      throw new Error(`Uploaded image could not be verified publicly for ${entry.recipeName} (HTTP ${verify.status})`);
-    }
-
-    const { error: updateError } = await supabase.from('recipes').update({
-      image_url: publicData.publicUrl,
-      image_alt: `${entry.recipeName} — regional Indian dish`,
-      image_credit: candidate.credit || candidate.artist,
-      image_source_url: candidate.descriptionPage,
-      image_license: `${candidate.license} — ${candidate.licenseUrl}`,
-      image_status: 'needs_review',
-    }).eq('id', entry.recipeId).eq('is_published', true);
-    if (updateError) throw updateError;
-    uploaded++;
-    console.log(`Uploaded and verified: ${entry.recipeName}`);
+  const tasks = [];
+  for (const table of ['recipes', 'regional_dishes']) {
+    const { data, error } = await supabase.from(table)
+      .select('id,name,slug,local_name,description,staple_ingredients,image_url')
+      .is('image_url', null).order('name').limit(limit);
+    if (error) throw new Error(table + ' select failed: ' + error.message);
+    for (const row of data || []) tasks.push({ table, row });
   }
-  console.log(`Finished. Uploaded and verified: ${uploaded}; skipped: ${skipped}. Review remaining candidates separately.`);
+  console.log('Missing-image rows queued: ' + tasks.length);
+  let uploaded = 0, noMatch = 0, failed = 0;
+  const report = [];
+  for (const { table, row } of tasks) {
+    try {
+      const candidates = await searchOpenverse(row.name, row.local_name, row.description, row.staple_ingredients);
+      if (!candidates.length) {
+        noMatch++;
+        report.push({ table, id: row.id, name: row.name, status: 'no-relevant-openverse-match' });
+        console.log('NO MATCH: ' + table + ' / ' + row.name);
+        continue;
+      }
+      const chosen = candidates[0];
+      const result = await uploadOne(supabase, table, row, chosen);
+      uploaded++;
+      report.push({ table, id: row.id, name: row.name, status: 'uploaded-needs-editorial-review', ...result });
+      console.log('UPLOADED: ' + table + ' / ' + row.name + ' — ' + chosen.title);
+    } catch (error) {
+      failed++;
+      report.push({ table, id: row.id, name: row.name, status: 'error', error: error.message });
+      console.error('FAILED: ' + table + ' / ' + row.name + ' — ' + error.message);
+    }
+    await wait(350);
+  }
+  const fs = await import('node:fs/promises');
+  await fs.writeFile('dish-image-ingestion-report.json', JSON.stringify({
+    generatedAt: new Date().toISOString(), source: 'Openverse API',
+    total: tasks.length, uploaded, noMatch, failed, rows: report,
+  }, null, 2) + '\n');
+  console.log(JSON.stringify({ total: tasks.length, uploaded, noMatch, failed }));
+  if (failed && uploaded === 0) process.exitCode = 1;
 }
-
-if (has('--discover')) await discover();
-else if (has('--apply')) await applyManifest();
-else {
-  console.log('Choose --discover [--limit N] or --apply <manifest.json>. See docs/recipe-image-ingestion.md.');
-}
+main().catch(error => { console.error(error); process.exitCode = 1; });

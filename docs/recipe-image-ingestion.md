@@ -1,69 +1,37 @@
-# Recipe image ingestion
+# Dish image ingestion
 
-ThaliNest stores licensed recipe photographs in Supabase Storage and records the original file page, creator credit, and licence on each recipe.
+The automated job searches the Openverse public image catalogue, downloads suitable results, uploads the image bytes to the public Supabase Storage bucket `dish-images`, and maps the resulting public URL to the matching row in both `public.recipes` and `public.regional_dishes`.
 
-## Safety model
+## Sources and attribution
 
-- Discovery uses the Wikimedia Commons API; it does not scrape restaurant sites.
-- Candidate licences are limited to CC BY 4.0, CC BY-SA 4.0, CC0 1.0, and public-domain labels.
-- Discovery is non-destructive: it writes a local review manifest only.
-- A human must inspect the actual photograph and set both the recipe entry's `approved` and exactly one candidate's `approved` to `true`.
-- The apply step uploads only approved candidates, checks the public object is reachable, then updates the matching published recipe.
-- The `dish-images` bucket is public for reads. Uploads are performed server-side with the service-role key; no public upload policy is created.
-- Never put `SUPABASE_SERVICE_ROLE_KEY` in Vite, a `NEXT_PUBLIC_*` variable, source control, or chat.
+- Openverse API search: `https://api.openverse.org/v1/images/`.
+- Search is filtered to CC0, CC BY, CC BY-SA, and public-domain-mark results; non-commercial and no-derivatives results are excluded.
+- Each row retains the source landing page, creator, licence and licence URL in its image metadata fields.
+- Openverse itself cautions that licence metadata can be inaccurate. Uploaded images are marked `needs_review`, not editorially verified. A person should inspect the image and original source page before treating it as approved.
+- Search matching uses dish title/tags and a relevance threshold; no generic stock-food fallback is intentionally used.
 
-## Requirements
+## Automated GitHub Action
 
-- Node.js 22.12+
-- Dependencies installed from the repository lockfile (`npm ci`)
-- Supabase project URL and service-role key available in the local shell
+The `Populate dish photos` workflow runs on changes to the ingestion script and can be run manually from GitHub Actions. It processes up to 250 missing-image rows per table by default. It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from GitHub Actions secrets; never expose the service-role key to browser code, commit it, or paste it into chat.
 
-Set credentials in your shell or a local untracked `.env` file loaded by your own environment manager:
+The workflow:
+1. Reads rows with a null `image_url` from both dish tables.
+2. Searches Openverse for each dish.
+3. Downloads a matching image, validates MIME type and size, and uploads it to `dish-images/<table>/<row-id>.<ext>`.
+4. Verifies the public Storage URL with a HEAD request.
+5. Updates `image_url`, `image_alt`, `image_credit`, `image_source_url`, `image_license`, and `image_status` on the exact row.
+6. Saves an ingestion report as a GitHub Actions artifact.
+
+Existing non-empty image URLs are not overwritten. Rows without a relevant candidate remain empty for later search/review. All automated uploads remain `needs_review` until a human confirms the photo depicts the intended dish and the source's licence information is correct.
+
+## Local run
+
+Requires Node.js 22.12+ and installed dependencies:
 
 ```bash
 export SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
 export SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVER_ONLY_SECRET"
+IMAGE_LIMIT=250 node scripts/recipe-images.mjs
 ```
 
-## 1. Discover candidates
-
-Start with a small batch:
-
-```bash
-node scripts/recipe-images.mjs --discover --limit 12
-```
-
-This creates `recipe-image-candidates.json` in the repository root. Open each Commons file page and inspect the image itself. Search results can be irrelevant even when their licence is acceptable.
-
-For each suitable recipe, set the top-level entry's `approved` to `true`, and set `approved` to `true` on exactly one matching candidate. Leave all other candidates unapproved. Keep the file page and credit metadata intact.
-
-## 2. Upload approved images
-
-```bash
-node scripts/recipe-images.mjs --apply recipe-image-candidates.json
-```
-
-The script creates the public `dish-images` bucket if it does not exist, with an 8 MiB limit and JPEG/PNG/WebP allowlist. It uploads to stable recipe-specific paths, verifies the public URL, and then updates `image_url`, `image_alt`, `image_credit`, `image_source_url`, `image_license`, and `image_status`.
-
-It does not overwrite an existing recipe image URL because discovery selects only published recipes whose `image_url` is null. Run discovery in small batches until the catalogue is covered.
-
-## 3. Verify
-
-Check Storage > `dish-images` in the Supabase dashboard and run:
-
-```sql
-select
-  count(*) filter (where image_url is not null) as recipes_with_images,
-  count(*) filter (where image_status = 'verified') as verified_images,
-  count(*) filter (where image_url is null) as still_missing
-from public.recipes
-where is_published = true;
-```
-
-Open a few returned `image_url` values in a browser and confirm that the photographs match the recipe cards. A row is marked verified only after the uploaded public object responds successfully.
-
-## Notes
-
-- The existing recipe UI already reads `image_url`; using Supabase public URLs means the app can display stored copies without depending on Wikimedia at render time.
-- Do not mark an image verified merely because a URL exists. The script verifies the uploaded object, while human approval confirms the image-to-dish match and licence.
-- If a Commons file's licence is not one of the explicitly accepted types, choose another image and do not force it through the manifest.
+The script creates the public bucket if needed and uses only server-side credentials for upload and database writes.
