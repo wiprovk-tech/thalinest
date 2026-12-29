@@ -10,7 +10,8 @@ import pyarrow.parquet as pq
 BASE=os.environ["SUPABASE_URL"].rstrip("/")
 KEY=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 DATASET="https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset"
-LABELS=["biryani","cholebhature","dabeli","dal","dhokla","dosa","jalebi","kathiroll","kofta","naan","pakora","paneer","panipuri","pavbhaji","vadapav"]\nFILES=[
+LABELS=["biryani","cholebhature","dabeli","dal","dhokla","dosa","jalebi","kathiroll","kofta","naan","pakora","paneer","panipuri","pavbhaji","vadapav"]
+FILES=[
  "https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset/resolve/main/data/train-00000-of-00002-5de00600cb70f0ee.parquet",
  "https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset/resolve/main/data/train-00001-of-00002-7cca688335b50fc2.parquet",
  "https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset/resolve/main/data/test-00000-of-00001-75236f054535aed8.parquet",
