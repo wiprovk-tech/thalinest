@@ -128,3 +128,31 @@ The migration is idempotent by recipe slug and was applied to production on 29 D
 ### How pending guides appear in the app
 
 Both seed waves mark their new guides with the `editorial_review_pending` category. The Home and recipe-detail UI reads that field and shows an explicit **Local cook review pending** label and explanation. `is_published=true` here means the guide is available for transparent in-app discovery; it does not mean that the recipe has been reviewed, certified or is the canonical form for a community. A local cook/editor can validate ingredients, names, method, seasonality and substitutions before removing the pending category.
+
+
+## Meal planner interaction and image operations — 29 December 2026
+
+### Product interaction
+
+The weekly planner should present a chosen day as three image-led meal panels: breakfast, lunch and dinner. Each panel shows the meal name, description, regional/cuisine context, dietary type, preparation time, household servings and a useful preview of measured ingredients. The full recipe guide exposes all ingredient amounts and the ordered cooking method. The existing normalized planner tables remain the source of truth for saved weekly plans; recipe ingredient and step records remain attached to the canonical recipe rather than being copied into an unrelated planner blob.
+
+### Image data contract and current coverage
+
+Recipe photography is stored with `recipes.image_url`. Food Atlas reference photography uses `regional_dishes.image_url` together with `image_alt`, `image_credit`, `image_source_url`, `image_license` and `image_status`. A photo is ready for prominent product display only after its source and reuse permissions have been checked. Do not scrape or reuse Swiggy, Zomato, Ownly, Toing or restaurant-listing photographs unless the rights holder has explicitly licensed the image for this use.
+
+A live read-only audit on 29 December 2026 found **6 of 60 published recipe records** with a non-empty image URL and **7 published regional reference records** with an image URL. This is not enough for a photo-first catalogue. Until reviewed assets are added, show a deliberate branded/illustrated fallback rather than an unrelated photo. If an image fails to load, hide the failed element without hiding the fallback.
+
+### Meal trend research and provenance
+
+Zomato, Swiggy and comparable food-delivery services are useful references for familiar discovery patterns: prominent dish photography, scannable names, cuisine labels, context and clear details. Their private customer-level order histories are not a public dataset and must not be scraped or represented as a representative population survey.
+
+To learn what households eat by time of day, collect voluntary ThaliNest meal logs or a properly permissioned, anonymized partner dataset. At minimum, record meal date, meal slot, dish/recipe identifier, region, food preference, servings, source and consent metadata. Aggregate only after an appropriate privacy threshold; show sample size, geography and collection period. Never imply that anecdotal menu entries represent all Indian households.
+
+### Photo curation checklist
+
+1. Prefer original ThaliNest photography or images with a documented commercial reuse licence.
+2. Store an image URL or Supabase Storage object path, descriptive alt text, creator/credit, source page, licence identifier and review status together.
+3. Confirm that the photograph depicts the actual recipe variant, not merely a similar-looking dish.
+4. Use consistent landscape crops for planner cards and a larger source image in recipe detail. Keep attribution accessible.
+5. Upload owned/licensed assets to a dedicated Supabase Storage bucket. Choose public or authenticated access based on content rights; retain original source and credit with the recipe record.
+6. Keep a branded placeholder until approval. A delivery listing, restaurant photo, social post or search thumbnail is not permission to reuse it.
