@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+/**
+ * Discover openly licensed Wikimedia Commons images for published recipes,
+ * then upload only manually approved candidates to Supabase Storage.
+ *
+ * Required environment:
+ *   SUPABASE_URL
+ *   SUPABASE_SERVICE_ROLE_KEY (server-side only; never commit or expose)
+ *
+ * Usage:
+ *   node scripts/recipe-images.mjs --discover --limit 12
+ *   # Review recipe-image-candidates.json and set approved: true only where
+ *   # the actual photograph matches the dish and the licence is acceptable.
+ *   node scripts/recipe-images.mjs --apply recipe-image-candidates.json
+ */
+import { createClient } from '@supabase/supabase-js';
+import { readFile, writeFile } from 'node:fs/promises';
+
+const BUCKET = 'dish-images';
+const MANIFEST = 'recipe-image-candidates.json';
+const MAX_BYTES = 8 * 1024 * 1024;
+const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const LICENSE_OK = /^(CC BY(?:-SA)? 4\\.0|CC0 1\\.0|Public domain|Public domain mark)/i;
+
+function arg(name, fallback) {
+  const index = process.argv.indexOf(name);
+  return index >= 0 ? process.argv[index + 1] : fallback;
+}
+function has(name) { return process.argv.includes(name); }
+function plain(value = '') {
+  return String(value).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').replace(/\\s+/g, ' ').trim();
+}
+function extension(mime) {
+  return mime === 'image/jpeg' ? 'jpg' : mime === 'image/png' ? 'png' : 'webp';
+}
+function requiredEnv(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable: ${name}`);
+  return value;
+}
+async function commonsCandidates(recipe) {
+  const url = new URL('https://commons.wikimedia.org/w/api.php');
+  url.search = new URLSearchParams({
+    action: 'query',
+    generator: 'search',
+    gsrsearch: recipe.name,
+    gsrnamespace: '6',
+    gsrlimit: '8',
+    prop: 'imageinfo',
+    iiprop: 'url|mime|size|extmetadata',
+    iiurlwidth: '1200',
+    format: 'json',
+    origin: '*',
+  });
+  const response = await fetch(url, {
+    headers: { 'User-Agent': 'ThaliNestRecipeImageResearch/1.0 (recipe image attribution and licensing review)' },
+  });
+  if (!response.ok) throw new Error(`Commons search failed (${response.status}) for ${recipe.name}`);
+  const payload = await response.json();
+  return Object.values(payload.query?.pages ?? {}).flatMap(page => {
+    const info = page.imageinfo?.[0];
+    if (!info || !ALLOWED_MIME.has(info.mime) || info.size > MAX_BYTES) return [];
+    const meta = info.extmetadata ?? {};
+    const license = plain(meta.LicenseShortName?.value);
+    const licenseUrl = plain(meta.LicenseUrl?.value);
+    const artist = plain(meta.Artist?.value || meta.Credit?.value);
+    if (!LICENSE_OK.test(license) || !licenseUrl || !artist || !info.url) return [];
+    return [{
+      fileTitle: page.title,
+      descriptionPage: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replaceAll(' ', '_'))}`,
+      downloadUrl: info.url,
+      mime: info.mime,
+      bytes: info.size,
+      license,
+      licenseUrl,
+      artist,
+      credit: artist,
+      approved: false,
+    }];
+  });
+}
+
+async function discover() {
+  const supabase = createClient(requiredEnv('SUPABASE_URL'), requiredEnv('SUPABASE_SERVICE_ROLE_KEY'), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const limit = Math.max(1, Math.min(60, Number(arg('--limit', '12')) || 12));
+  const { data: recipes, error } = await supabase.from('recipes')
+    .select('id,name,slug,image_url,image_status')
+    .eq('is_published', true)
+    .is('image_url', null)
+    .order('name')
+    .limit(limit);
+  if (error) throw error;
+
+  const entries = [];
+  for (const recipe of recipes ?? []) {
+    try {
+      const candidates = await commonsCandidates(recipe);
+      entries.push({ recipeId: recipe.id, recipeName: recipe.name, slug: recipe.slug, approved: false, candidates });
+      console.log(`Found ${candidates.length} licence-screened candidates: ${recipe.name}`);
+    } catch (error) {
+      entries.push({ recipeId: recipe.id, recipeName: recipe.name, slug: recipe.slug, approved: false, candidates: [], discoveryError: error.message });
+      console.warn(`Could not search ${recipe.name}: ${error.message}`);
+    }
+    // Be polite to Commons and avoid bursty requests.
+    await new Promise(resolve => setTimeout(resolve, 350));
+  }
+  await writeFile(MANIFEST, JSON.stringify({
+    generatedAt: new Date().toISOString(),
+    source: 'Wikimedia Commons API',
+    reviewInstructions: 'Inspect each candidate photograph and its file page. Set entry.approved=true and candidate.approved=true for exactly one suitable candidate per recipe. Do not approve a mismatched image.',
+    entries,
+  }, null, 2) + '\\n');
+  console.log(`Wrote ${MANIFEST}. Nothing has been uploaded or changed in the database.`);
+}
+
+async function ensureBucket(supabase) {
+  const { data: existing, error: getError } = await supabase.storage.getBucket(BUCKET);
+  if (!getError && existing) return;
+  if (getError && getError.statusCode !== '404' && getError.status !== 404) {
+    throw new Error(`Could not inspect Storage bucket: ${getError.message}`);
+  }
+  const { error } = await supabase.storage.createBucket(BUCKET, {
+    public: true,
+    fileSizeLimit: MAX_BYTES,
+    allowedMimeTypes: [...ALLOWED_MIME],
+  });
+  if (error && !/already exists|duplicate/i.test(error.message)) throw error;
+}
+
+async function applyManifest() {
+  const file = arg('--apply', MANIFEST);
+  const manifest = JSON.parse(await readFile(file, 'utf8'));
+  const supabase = createClient(requiredEnv('SUPABASE_URL'), requiredEnv('SUPABASE_SERVICE_ROLE_KEY'), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  await ensureBucket(supabase);
+  let uploaded = 0;
+  let skipped = 0;
+
+  for (const entry of manifest.entries ?? []) {
+    const approved = (entry.candidates ?? []).filter(candidate => candidate.approved === true);
+    if (entry.approved !== true || approved.length !== 1) {
+      skipped++;
+      console.log(`Skipped (needs exactly one manually approved candidate): ${entry.recipeName}`);
+      continue;
+    }
+    const candidate = approved[0];
+    if (!LICENSE_OK.test(candidate.license) || !candidate.licenseUrl || !candidate.artist ||
+        !candidate.descriptionPage || !candidate.downloadUrl || !ALLOWED_MIME.has(candidate.mime)) {
+      throw new Error(`Candidate metadata failed safety checks: ${entry.recipeName}`);
+    }
+    const download = await fetch(candidate.downloadUrl, {
+      headers: { 'User-Agent': 'ThaliNestRecipeImageResearch/1.0 (licensed image download)' },
+    });
+    if (!download.ok) throw new Error(`Image download failed for ${entry.recipeName}: HTTP ${download.status}`);
+    const mime = (download.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (mime !== candidate.mime || !ALLOWED_MIME.has(mime)) {
+      throw new Error(`Unexpected image content type for ${entry.recipeName}: ${mime}`);
+    }
+    const bytes = Buffer.from(await download.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_BYTES) throw new Error(`Image size outside limit for ${entry.recipeName}`);
+
+    const path = `recipes/${entry.slug}.${extension(mime)}`;
+    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, bytes, {
+      contentType: mime,
+      cacheControl: '31536000',
+      upsert: true,
+    });
+    if (uploadError) throw uploadError;
+
+    const { data: publicData } = supabase.storage.from(BUCKET).getPublicUrl(path);
+    const verify = await fetch(publicData.publicUrl, { method: 'HEAD' });
+    if (!verify.ok || !(verify.headers.get('content-type') || '').startsWith('image/')) {
+      throw new Error(`Uploaded image could not be verified publicly for ${entry.recipeName} (HTTP ${verify.status})`);
+    }
+
+    const { error: updateError } = await supabase.from('recipes').update({
+      image_url: publicData.publicUrl,
+      image_alt: `${entry.recipeName} — regional Indian dish`,
+      image_credit: candidate.credit || candidate.artist,
+      image_source_url: candidate.descriptionPage,
+      image_license: `${candidate.license} — ${candidate.licenseUrl}`,
+      image_status: 'verified',
+    }).eq('id', entry.recipeId).eq('is_published', true);
+    if (updateError) throw updateError;
+    uploaded++;
+    console.log(`Uploaded and verified: ${entry.recipeName}`);
+  }
+  console.log(`Finished. Uploaded and verified: ${uploaded}; skipped: ${skipped}. Review remaining candidates separately.`);
+}
+
+if (has('--discover')) await discover();
+else if (has('--apply')) await applyManifest();
+else {
+  console.log('Choose --discover [--limit N] or --apply <manifest.json>. See docs/recipe-image-ingestion.md.');
+}
