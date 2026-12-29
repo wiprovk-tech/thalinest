@@ -20,7 +20,7 @@ const BUCKET = 'dish-images';
 const MANIFEST = 'recipe-image-candidates.json';
 const MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const LICENSE_OK = /^(CC BY(?:-SA)? 4\\.0|CC0 1\\.0|Public domain|Public domain mark)/i;
+const LICENSE_OK = /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i;
 
 function arg(name, fallback) {
   const index = process.argv.indexOf(name);
@@ -30,7 +30,7 @@ function has(name) { return process.argv.includes(name); }
 function plain(value = '') {
   return String(value).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>').replace(/\\s+/g, ' ').trim();
+    .replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 }
 function extension(mime) {
   return mime === 'image/jpeg' ? 'jpg' : mime === 'image/png' ? 'png' : 'webp';
