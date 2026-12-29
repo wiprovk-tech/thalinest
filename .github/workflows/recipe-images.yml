@@ -40,7 +40,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/recipe-images.mjs --discover --limit "${{ github.event.inputs.limit || '60' }}"
+        run: node scripts/recipe-images.mjs --discover --limit "${{ inputs.limit || '60' }}"
 
       - name: Select the best available licence-screened match
         run: |
@@ -50,7 +50,7 @@ jobs:
           const manifest = JSON.parse(await readFile(path, 'utf8'));
           for (const entry of manifest.entries ?? []) {
             const candidate = (entry.candidates ?? []).find(item =>
-              /^(CC BY(?:-SA)? 4\\.0|CC0 1\\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
+              /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
               item.licenseUrl && item.artist && item.descriptionPage && item.downloadUrl
             );
             if (candidate) {
@@ -58,7 +58,7 @@ jobs:
               candidate.approved = true;
             }
           }
-          await writeFile(path, JSON.stringify(manifest, null, 2) + '\\n');
+          await writeFile(path, JSON.stringify(manifest, null, 2) + '\n');
           console.log('Selected one licence-screened Commons candidate per recipe where available.');
           NODE
 
