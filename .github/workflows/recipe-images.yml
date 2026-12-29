@@ -103,7 +103,8 @@ jobs:
             );
             const matches = candidates.filter(item => {
               const title = normalize(item.fileTitle);
-              return phrases.some(phrase => title.includes(phrase)) ||
+              const searchableText = normalize([item.fileTitle, item.description].join(' '));
+              return phrases.some(phrase => searchableText.includes(phrase)) ||
                 termsFor(entry.recipeName).every(term => title.split(' ').includes(term));
             });
             // Never upload a generic/loosely related dish photo just because it ranked first.
