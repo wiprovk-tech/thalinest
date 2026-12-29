@@ -22,6 +22,48 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const LICENSE_OK = /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i;
 
+// Search aliases improve Commons recall without relaxing the dish-name approval rule.
+const DISH_ALIASES = {
+  'Andaman Coconut Fish Curry': ['Andaman fish curry', 'coconut fish curry'],
+  'Assamese Khar with Raw Papaya': ['papaya khar', 'khar Assamese'],
+  'Awadhi Mutton Dum Biryani': ['Awadhi biryani', 'mutton dum biryani'],
+  'Chana Madra': ['Chana madra', 'Himachali madra'],
+  'Chandigarh Naan with Chana': ['chole naan', 'chana naan'],
+  'Dadra & Nagar Haveli Suran Bhaji': ['suran bhaji', 'elephant foot yam curry'],
+  'Dhuska': ['Dhuska', 'Jharkhand dhuska'],
+  'Faraa': ['Fara rice dumpling', 'Chhattisgarhi fara'],
+  'Garhwali Chainsoo': ['Chainsoo', 'Pahadi chainsoo'],
+  'Goan Fish Curry (Xitt Kodi)': ['Goan fish curry', 'xitt kodi'],
+  'Gujarati Dal Dhokli': ['Dal dhokli', 'Gujarati dal dhokli'],
+  'Gutti Vankaya Kura': ['Gutti vankaya', 'stuffed brinjal Andhra'],
+  'Haryanvi Bajra Roti with Bathua Raita': ['bajra roti', 'bathua raita'],
+  'Khasi Jadoh': ['Jadoh', 'Khasi rice pork'],
+  'Kongunadu Arisi Paruppu Sadam': ['arisi paruppu sadam', 'Kongunadu rice dal'],
+  'Kuzhi Paniyaram': ['Kuzhi paniyaram', 'Kuzhi appam'],
+  'Ladakhi Paba with Tangtur': ['Ladakhi paba', 'paba tangtur'],
+  'Lakshadweep Kilanji': ['Kilanji', 'Lakshadweep kilanji'],
+  'Lakshadweep Maas Riha': ['Maas riha', 'Lakshadweep fish curry'],
+  'Malwa Bhutte ka Kees': ['Bhutte ka kees', 'Indori bhutte ka kees'],
+  'Manipuri Vegetable Eromba': ['Eromba', 'Manipuri eromba'],
+  'Methi Thepla': ['Methi thepla', 'fenugreek thepla'],
+  'Mizo Vegetable Bai': ['Mizo bai', 'bai vegetable stew'],
+  'Monpa Zan Millet Porridge': ['Monpa zan', 'zan millet porridge'],
+  'Neer Dosa': ['Neer dosa', 'Mangalorean neer dosa'],
+  'Old Delhi Nalli Nihari': ['Nalli nihari', 'Delhi nihari'],
+  'Pesarattu': ['Pesarattu', 'pesara attu'],
+  'Puducherry Kari Meen Varuval': ['Kari meen varuval', 'fish fry Tamil'],
+  'Puttu with Kadala Curry': ['Puttu', 'puttu kadala curry'],
+  'Sarva Pindi': ['Sarva pindi', 'sakinalu pancake'],
+  'Sattu Paratha': ['Sattu paratha', 'Bihari sattu paratha'],
+  'Seasonal Vegetable Poriyal': ['vegetable poriyal', 'Tamil poriyal'],
+  'Seasonal Vegetable Sabzi': ['Indian vegetable sabzi', 'mixed vegetable sabzi'],
+  'Steamed Rice': ['steamed rice', 'cooked white rice'],
+  'Surti Undhiyu': ['Surti undhiyu', 'Gujarati undhiyu'],
+  'Vegetable Thukpa': ['vegetable thukpa', 'Tibetan thukpa'],
+  'Naga Axone Pork': ['naga smoked pork', 'axone pork'],
+  'Ragi Mudde with Saaru': ['ragi mudde', 'ragi ball saaru'],
+};
+
 function arg(name, fallback) {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] : fallback;
@@ -45,7 +87,7 @@ async function commonsCandidates(recipe) {
   url.search = new URLSearchParams({
     action: 'query',
     generator: 'search',
-    gsrsearch: recipe.name,
+    gsrsearch: [recipe.name, ...(DISH_ALIASES[recipe.name] ?? [])].map(value => '"' + value + '"').join(' OR '),
     gsrnamespace: '6',
     gsrlimit: '8',
     prop: 'imageinfo',
@@ -76,10 +118,12 @@ async function commonsCandidates(recipe) {
     const meta = info.extmetadata ?? {};
     const license = plain(meta.LicenseShortName?.value);
     const licenseUrl = plain(meta.LicenseUrl?.value);
+    const description = plain(meta.ImageDescription?.value || meta.ObjectName?.value || '');
     const artist = plain(meta.Artist?.value || meta.Credit?.value);
     if (!LICENSE_OK.test(license) || !licenseUrl || !artist || !info.url) return [];
     return [{
       fileTitle: page.title,
+      description,
       descriptionPage: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replaceAll(' ', '_'))}`,
       downloadUrl: info.thumburl || info.url,
       mime: info.mime,
@@ -124,7 +168,8 @@ async function discover() {
     source: 'Wikimedia Commons API',
     reviewInstructions: 'Inspect each candidate photograph and its file page. Set entry.approved=true and candidate.approved=true for exactly one suitable candidate per recipe. Do not approve a mismatched image.',
     entries,
-  }, null, 2) + '\n');
+  }, null, 2) + '
+');
   console.log(`Wrote ${MANIFEST}. Nothing has been uploaded or changed in the database.`);
 }
 

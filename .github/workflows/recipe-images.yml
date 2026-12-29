@@ -49,6 +49,42 @@ jobs:
           const path = 'recipe-image-candidates.json';
           const manifest = JSON.parse(await readFile(path, 'utf8'));
           const aliases = {
+            'Andaman Coconut Fish Curry': ['Andaman fish curry', 'coconut fish curry'],
+            'Assamese Khar with Raw Papaya': ['papaya khar', 'khar Assamese'],
+            'Awadhi Mutton Dum Biryani': ['Awadhi biryani', 'mutton dum biryani'],
+            'Chana Madra': ['Himachali madra'],
+            'Chandigarh Naan with Chana': ['chole naan', 'chana naan'],
+            'Dadra & Nagar Haveli Suran Bhaji': ['suran bhaji', 'elephant foot yam'],
+            'Dhuska': ['Jharkhand dhuska'],
+            'Faraa': ['Fara rice dumpling', 'Chhattisgarhi fara'],
+            'Garhwali Chainsoo': ['Chainsoo', 'Pahadi chainsoo'],
+            'Goan Fish Curry (Xitt Kodi)': ['Goan fish curry', 'xitt kodi'],
+            'Gujarati Dal Dhokli': ['Dal dhokli'],
+            'Gutti Vankaya Kura': ['Gutti vankaya', 'stuffed brinjal Andhra'],
+            'Haryanvi Bajra Roti with Bathua Raita': ['bajra roti', 'bathua raita'],
+            'Khasi Jadoh': ['Jadoh', 'Khasi rice pork'],
+            'Kongunadu Arisi Paruppu Sadam': ['arisi paruppu sadam'],
+            'Kuzhi Paniyaram': ['Kuzhi paniyaram', 'Kuzhi appam'],
+            'Ladakhi Paba with Tangtur': ['Ladakhi paba', 'paba tangtur'],
+            'Lakshadweep Kilanji': ['Kilanji'],
+            'Lakshadweep Maas Riha': ['Maas riha'],
+            'Malwa Bhutte ka Kees': ['Bhutte ka kees', 'Indori bhutte ka kees'],
+            'Manipuri Vegetable Eromba': ['Eromba', 'Manipuri eromba'],
+            'Methi Thepla': ['Methi thepla', 'fenugreek thepla'],
+            'Mizo Vegetable Bai': ['Mizo bai', 'bai vegetable stew'],
+            'Monpa Zan Millet Porridge': ['Monpa zan', 'zan millet porridge'],
+            'Neer Dosa': ['Neer dosa'],
+            'Old Delhi Nalli Nihari': ['Nalli nihari', 'Delhi nihari'],
+            'Pesarattu': ['Pesara attu'],
+            'Puducherry Kari Meen Varuval': ['Kari meen varuval'],
+            'Puttu with Kadala Curry': ['Puttu kadala curry'],
+            'Sarva Pindi': ['Sarva pindi'],
+            'Sattu Paratha': ['Bihari sattu paratha'],
+            'Seasonal Vegetable Poriyal': ['vegetable poriyal'],
+            'Seasonal Vegetable Sabzi': ['mixed vegetable sabzi'],
+            'Steamed Rice': ['steamed rice'],
+            'Surti Undhiyu': ['Surti undhiyu', 'Gujarati undhiyu'],
+            'Vegetable Thukpa': ['vegetable thukpa'],
             'Naga Axone Pork': ['naga smoked pork', 'axone pork'],
             'Ragi Mudde with Saaru': ['ragi mudde', 'ragi ball saaru'],
           };
@@ -60,14 +96,15 @@ jobs:
           };
           let selected = 0;
           for (const entry of manifest.entries ?? []) {
-            const phrases = [entry.recipeName, ...(aliases[entry.recipeName] ?? [])].map(normalize);
+            const phrases = [entry.recipeName, ...(aliases[entry.recipeName] ?? [])].map(normalize).filter(Boolean);
             const candidates = (entry.candidates ?? []).filter(item =>
               /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
               item.licenseUrl && item.artist && item.descriptionPage && item.downloadUrl
             );
             const matches = candidates.filter(item => {
               const title = normalize(item.fileTitle);
-              return phrases.some(phrase => title.includes(phrase)) ||
+              const searchableText = normalize([item.fileTitle, item.description].join(' '));
+              return phrases.some(phrase => searchableText.includes(phrase)) ||
                 termsFor(entry.recipeName).every(term => title.split(' ').includes(term));
             });
             // Never upload a generic/loosely related dish photo just because it ranked first.
@@ -78,7 +115,7 @@ jobs:
             }
           }
           await writeFile(path, JSON.stringify(manifest, null, 2));
-          console.log(`Selected ${selected} exact/strong dish-name matches; all ambiguous candidates remain unapproved.`);
+          console.log(`Selected ${selected} unique dish-name/alias matches from file titles or descriptions; ambiguous candidates remain unapproved.`);
           NODE
 
       - name: Verify Supabase server key type
