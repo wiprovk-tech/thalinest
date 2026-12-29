@@ -1,0 +1,78 @@
+name: Populate recipe photos
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/recipe-images.mjs'
+      - '.github/workflows/recipe-images.yml'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Maximum published recipes to process (1–60)'
+        required: false
+        default: '60'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thalinest-recipe-images
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install project dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: Find openly licensed Commons photos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/recipe-images.mjs --discover --limit "${{ github.event.inputs.limit || '60' }}"
+
+      - name: Select the best available licence-screened match
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile, writeFile } from 'node:fs/promises';
+          const path = 'recipe-image-candidates.json';
+          const manifest = JSON.parse(await readFile(path, 'utf8'));
+          for (const entry of manifest.entries ?? []) {
+            const candidate = (entry.candidates ?? []).find(item =>
+              /^(CC BY(?:-SA)? 4\\.0|CC0 1\\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
+              item.licenseUrl && item.artist && item.descriptionPage && item.downloadUrl
+            );
+            if (candidate) {
+              entry.approved = true;
+              candidate.approved = true;
+            }
+          }
+          await writeFile(path, JSON.stringify(manifest, null, 2) + '\\n');
+          console.log('Selected one licence-screened Commons candidate per recipe where available.');
+          NODE
+
+      - name: Download, upload and verify photos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/recipe-images.mjs --apply recipe-image-candidates.json
+
+      - name: Save image attribution report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recipe-image-attribution-report
+          path: recipe-image-candidates.json
+          if-no-files-found: ignore
+          retention-days: 90
