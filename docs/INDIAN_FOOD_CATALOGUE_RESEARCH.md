@@ -90,7 +90,7 @@ The audit explains why the product can still feel narrow despite the Food Atlas:
 
 ## Recipe expansion wave 2 — 28 December 2026
 
-A second, migration-only batch adds **18 additional structured home-style guides spanning 17 currently uncovered states/UTs**. It is a proposal for the next database migration, not a statement that production data has already changed. The new records include measured starting quantities, servings, prep/cook times and ordered steps, and each is labelled `editorial_review_pending`.
+A second batch added **18 additional structured home-style guides spanning 17 previously uncovered states/UTs**. It was applied to the production Supabase database on **29 December 2026**. The records include starting quantities, servings, prep/cook times and ordered steps, and each remains labelled `editorial_review_pending`.
 
 | State / UT gap addressed | New guide | Regional evidence used |
 |---|---|---|
@@ -122,7 +122,7 @@ A second, migration-only batch adds **18 additional structured home-style guides
 
 **Important product rule:** the linked sources support dish identity and regional context. ThaliNest’s measured quantities and step sequences in this wave are practical household adaptations, not quotations, certified methods or claims of a single canonical recipe. Each guide is explicitly pending local cook review. Meat, fish, fermented ingredients and vegetarian adaptations are labelled as such; a vegetarian adaptation must not be mistaken for the only traditional form.
 
-The migration is intentionally idempotent by recipe slug and has not been run against production. When approved and deployed through the protected migration process, it is expected to raise the planner catalogue from 36 to 54 guides and add recipe coverage for the 17 states/UTs that had none in the audit. The recipe inventory would then have at least one guide linked to all 36 states/UT records in the database; this is a coverage milestone, not a claim that the catalogue represents the full culinary depth of those places.
+The migration is idempotent by recipe slug and was applied to production on 29 December 2026. A post-migration audit verified **54 published guides across all 36 state/UT records**, with 42 cuisine records, 40 vegetarian guides, 13 non-vegetarian guides and 1 egg guide. Meal-slot eligibility is 20 breakfast, 39 lunch, 32 dinner and 11 snack guides. Every published guide has ingredient rows and ordered steps. All 54 remain explicitly marked `editorial_review_pending`; production availability is not local-cook validation. This is a coverage milestone, not a claim that the catalogue represents the full culinary depth of those places.
 
 
 ### How pending guides appear in the app
