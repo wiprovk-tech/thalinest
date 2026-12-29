@@ -1,11 +1,6 @@
 name: Populate dish photos
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/recipe-images.mjs'
-      - '.github/workflows/recipe-images.yml'
   workflow_dispatch:
     inputs:
       limit:
@@ -36,7 +31,7 @@ jobs:
       - name: Install project dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
 
-      - name: Search Openverse, download, upload and map image URLs
+      - name: Legacy Openverse ingestion (paused; manual execution only)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
