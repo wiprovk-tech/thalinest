@@ -116,7 +116,7 @@ function App() {
   const [mealPicker, setMealPicker] = useState<{ mealDate: string; mealSlot: MealSlot } | null>(null);
   const [mealPickerSearch, setMealPickerSearch] = useState("");
   const [authCallbackError, setAuthCallbackError] = useState("");
-  const [recipes, setRecipes] = useState<Recipe[]>(demoRecipes);
+  const [recipes, setRecipes] = useState<Recipe[]>(() => isSupabaseConfigured ? [] : demoRecipes);
   const [connectedContent, setConnectedContent] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [profileReady, setProfileReady] = useState(false);
