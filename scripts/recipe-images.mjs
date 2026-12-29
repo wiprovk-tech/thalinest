@@ -54,10 +54,21 @@ async function commonsCandidates(recipe) {
     format: 'json',
     origin: '*',
   });
-  const response = await fetch(url, {
-    headers: { 'User-Agent': 'ThaliNestRecipeImageResearch/1.0 (recipe image attribution and licensing review)' },
-  });
-  if (!response.ok) throw new Error(`Commons search failed (${response.status}) for ${recipe.name}`);
+  let response;
+  for (let attempt = 0; attempt < 7; attempt++) {
+    response = await fetch(url, {
+      headers: {
+        'User-Agent': 'ThaliNestRecipeImageResearch/1.0 (recipe image attribution and licensing review; contact: thalinest.in)',
+      },
+    });
+    if (response.status !== 429 && response.status < 500) break;
+    if (attempt === 6) break;
+    const retryAfter = Number(response.headers.get('retry-after') || 0);
+    const delay = retryAfter > 0 ? retryAfter * 1000 : Math.min(60000, 3000 * (2 ** attempt));
+    console.warn(`Wikimedia rate limit/server response ${response.status}; retrying in ${Math.ceil(delay / 1000)}s`);
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+  if (!response?.ok) throw new Error(`Commons search failed (${response?.status ?? 'no response'}) for ${recipe.name}`);
   const payload = await response.json();
   return Object.values(payload.query?.pages ?? {}).flatMap(page => {
     const info = page.imageinfo?.[0];
@@ -106,7 +117,7 @@ async function discover() {
       console.warn(`Could not search ${recipe.name}: ${error.message}`);
     }
     // Be polite to Commons and avoid bursty requests.
-    await new Promise(resolve => setTimeout(resolve, 350));
+    await new Promise(resolve => setTimeout(resolve, 1800));
   }
   await writeFile(MANIFEST, JSON.stringify({
     generatedAt: new Date().toISOString(),
