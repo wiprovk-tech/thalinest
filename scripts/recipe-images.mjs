@@ -126,8 +126,11 @@ async function main() {
   await ensureBucket(supabase);
   const tasks = [];
   for (const table of ['recipes', 'regional_dishes']) {
+    const columns = table === 'recipes'
+      ? 'id,name,slug,description,image_url'
+      : 'id,name,slug,local_name,description,staple_ingredients,image_url';
     const { data, error } = await supabase.from(table)
-      .select('id,name,slug,local_name,description,staple_ingredients,image_url')
+      .select(columns)
       .is('image_url', null).order('name').limit(limit);
     if (error) throw new Error(table + ' select failed: ' + error.message);
     for (const row of data || []) tasks.push({ table, row });
