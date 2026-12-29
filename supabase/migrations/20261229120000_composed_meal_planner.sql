@@ -15,7 +15,7 @@ where is_published = true
     'gujarati dal dhokli', 'ragi mudde with saaru', 'pithla bhakri',
     'dal baati churma', 'vegetable thukpa', 'khasi jadoh',
     'awadhi mutton dum biryani', 'ladakhi paba with tangtur',
-    'haryanvi bajra roti with bathua raita', 'monpa zan millet porridge'
+    'haryanvi bajra roti with bathua raita', 'monpa zan millet porridge', 'sattu paratha'
   );
 
 -- Any other published lunch/dinner guide is a main dish and will be completed
