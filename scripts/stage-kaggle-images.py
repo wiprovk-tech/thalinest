@@ -10,7 +10,7 @@ import pyarrow.parquet as pq
 BASE=os.environ["SUPABASE_URL"].rstrip("/")
 KEY=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 DATASET="https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset"
-FILES=[
+LABELS=["biryani","cholebhature","dabeli","dal","dhokla","dosa","jalebi","kathiroll","kofta","naan","pakora","paneer","panipuri","pavbhaji","vadapav"]\nFILES=[
  "https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset/resolve/main/data/train-00000-of-00002-5de00600cb70f0ee.parquet",
  "https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset/resolve/main/data/train-00001-of-00002-7cca688335b50fc2.parquet",
  "https://huggingface.co/datasets/bharat-raghunathan/indian-foods-dataset/resolve/main/data/test-00000-of-00001-75236f054535aed8.parquet",
@@ -42,7 +42,7 @@ def main():
             for item in batch.to_pylist():
                 total+=1
                 image=extract_image(item["image"])
-                label=str(item["label"]).strip().lower()
+                raw_label=item["label"]\n                label=LABELS[int(raw_label)] if isinstance(raw_label,(int,)) else str(raw_label).strip().lower()
                 if not image: skipped+=1; continue
                 if len(image)>8*1024*1024: skipped+=1; continue
                 # Preserve the source row identity; don't pretend the coarse class is a specific recipe.
