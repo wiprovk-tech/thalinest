@@ -55,14 +55,14 @@ jobs:
           const normalize = value => String(value || '').toLowerCase()
             .replace(/file:/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
           const termsFor = name => {
-            const words = normalize(name).split(/\\s+/).filter(Boolean);
+            const words = normalize(name).split(/\s+/).filter(Boolean);
             return words.filter(word => !['with','and','the','regional','style'].includes(word));
           };
           let selected = 0;
           for (const entry of manifest.entries ?? []) {
             const phrases = [entry.recipeName, ...(aliases[entry.recipeName] ?? [])].map(normalize);
             const candidates = (entry.candidates ?? []).filter(item =>
-              /^(CC BY(?:-SA)? 4\\.0|CC0 1\\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
+              /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i.test(item.license || '') &&
               item.licenseUrl && item.artist && item.descriptionPage && item.downloadUrl
             );
             const matches = candidates.filter(item => {
@@ -77,7 +77,7 @@ jobs:
               selected++;
             }
           }
-          await writeFile(path, JSON.stringify(manifest, null, 2) + '\\n');
+          await writeFile(path, JSON.stringify(manifest, null, 2));
           console.log(`Selected ${selected} exact/strong dish-name matches; all ambiguous candidates remain unapproved.`);
           NODE
 
