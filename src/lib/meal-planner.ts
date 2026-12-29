@@ -84,6 +84,73 @@ function stableHash(value: string): number {
   return hash >>> 0;
 }
 
+/** Build one lunch/dinner plate from a main dish and compatible household components. */
+export function composeMealAssignments(
+  mealDate: string,
+  mealSlot: MealSlot,
+  mainRecipe: Recipe,
+  recipes: Recipe[],
+  servings: number,
+  selectionSource: PlanSelectionSource = "daily_suggestion",
+): PlanAssignment[] {
+  const createAssignment = (recipe: Recipe): PlanAssignment => ({
+    mealDate, mealSlot, recipeId: recipe.id, recipeName: recipe.name, servings,
+    selectionSource,
+  });
+  if (mealSlot === "breakfast" || mainRecipe.mealRole !== "main") {
+    return [createAssignment(mainRecipe)];
+  }
+
+  const dishName = mainRecipe.name.toLowerCase();
+  const riceBased = ["South Indian", "East Indian", "Northeast Indian"].includes(mainRecipe.region)
+    || /fish|seafood|riha|jhol|khar|curry|kuzhambu|saaru|eromba|bai/.test(dishName);
+  const componentNames = riceBased
+    ? ["Steamed Rice", "Seasonal Vegetable Poriyal", "Tomato Rasam"]
+    : ["Whole Wheat Chapati", "Seasonal Vegetable Sabzi", "Plain Curd"];
+  const components = componentNames.flatMap((name) => {
+    const match = recipes.find((recipe) => recipe.isPlannerComponent && recipe.name === name);
+    return match ? [match] : [];
+  });
+  return [mainRecipe, ...components].map(createAssignment);
+}
+
+/** Upgrade older saved plans that stored only the main curry in each slot. */
+export function ensureComposedMealAssignments(
+  assignments: PlanAssignment[],
+  recipes: Recipe[],
+): PlanAssignment[] {
+  const groups = new Map<string, PlanAssignment[]>();
+  for (const assignment of assignments) {
+    const key = `${assignment.mealDate}|${assignment.mealSlot}`;
+    groups.set(key, [...(groups.get(key) ?? []), assignment]);
+  }
+  const upgraded: PlanAssignment[] = [];
+  for (const group of groups.values()) {
+    const main = group.find((item) => {
+      const recipe = recipes.find((entry) => entry.id === item.recipeId);
+      return recipe && !recipe.isPlannerComponent;
+    });
+    const mainRecipe = main ? recipes.find((entry) => entry.id === main.recipeId) : undefined;
+    if (!main || !mainRecipe || mainRecipe.mealRole !== "main" || main.mealSlot === "breakfast") {
+      upgraded.push(...group);
+      continue;
+    }
+    const expected = composeMealAssignments(main.mealDate, main.mealSlot, mainRecipe, recipes, main.servings,
+      main.selectionSource ?? "manual");
+    const hasEveryComponent = expected.every((item) => group.some((existing) => existing.recipeId === item.recipeId));
+    upgraded.push(...(hasEveryComponent ? group : expected));
+  }
+  return upgraded.sort((left, right) =>
+    left.mealDate.localeCompare(right.mealDate)
+    || left.mealSlot.localeCompare(right.mealSlot)
+    || left.recipeId.localeCompare(right.recipeId));
+}
+
+/** Count filled meal slots, not the number of component recipes on the plate. */
+export function countPlannedMealSlots(assignments: PlanAssignment[]): number {
+  return new Set(assignments.map((item) => `${item.mealDate}|${item.mealSlot}`)).size;
+}
+
 /**
  * Select a rotating Home shelf while spreading the visible cards across
  * regions, states, cuisines, food types and meal styles.
@@ -166,9 +233,13 @@ export function buildDailyMealSuggestions(
   for (let offset = 0; offset < 7; offset += 1) {
     const mealDate = addDaysISO(startDate, offset);
     const dayAssignments: PlanAssignment[] = [];
+    const dayPrimaryAssignments: PlanAssignment[] = [];
     for (const mealSlot of slots) {
       const eligible = recipes.filter((recipe) =>
         recipe.mealTypes.includes(mealSlot)
+        && !recipe.isPlannerComponent
+        && recipe.mealRole !== "staple"
+        && recipe.mealRole !== "side"
         && (preferences.foodType === undefined || preferences.foodType === "all" || recipe.foodType === preferences.foodType),
       );
       if (!eligible.length) continue;
@@ -193,9 +264,9 @@ export function buildDailyMealSuggestions(
           const lastUsed = lastUsedAt.get(recipe.id);
           const gap = lastUsed === undefined ? 99 : slotIndex - lastUsed;
           const recentRepeat = gap <= 2 ? 1400 : gap <= 4 ? 420 : gap <= 6 ? 120 : 0;
-          const sameCuisineToday = dayAssignments.some((item) =>
+          const sameCuisineToday = dayPrimaryAssignments.some((item) =>
             recipes.find((entry) => entry.id === item.recipeId)?.cuisine === recipe.cuisine) ? 120 : 0;
-          const sameStateToday = dayAssignments.some((item) =>
+          const sameStateToday = dayPrimaryAssignments.some((item) =>
             recipes.find((entry) => entry.id === item.recipeId)?.state === recipe.state) ? 55 : 0;
           return (recipeUse.get(recipe.id) ?? 0) * 10000 + recentRepeat + sameCuisineToday
             + sameStateToday + (stateUse.get(recipe.state || "Unknown") ?? 0) * 25
@@ -210,8 +281,9 @@ export function buildDailyMealSuggestions(
       stateUse.set(recipe.state || "Unknown", (stateUse.get(recipe.state || "Unknown") ?? 0) + 1);
       cuisineUse.set(recipe.cuisine || "Unknown", (cuisineUse.get(recipe.cuisine || "Unknown") ?? 0) + 1);
       lastUsedAt.set(recipe.id, slotIndex);
-      dayAssignments.push({ mealDate, mealSlot, recipeId: recipe.id, recipeName: recipe.name,
-        servings, selectionSource: "daily_suggestion" });
+      const bundle = composeMealAssignments(mealDate, mealSlot, recipe, recipes, servings, "daily_suggestion");
+      dayAssignments.push(...bundle);
+      dayPrimaryAssignments.push(bundle[0]);
     }
     suggestions.push(...dayAssignments);
   }
