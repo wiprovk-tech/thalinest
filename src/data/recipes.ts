@@ -1,5 +1,6 @@
 export type FoodType = "vegetarian" | "egg" | "non_vegetarian";
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+export type RecipeMealRole = "main" | "complete" | "staple" | "side";
 
 export interface RecipeIngredientAmount {
   ingredientId?: string;
@@ -22,6 +23,8 @@ export interface Recipe {
   cookMinutes: number;
   servings: number;
   imageUrl: string;
+  mealRole?: RecipeMealRole;
+  isPlannerComponent?: boolean;
   sourceName?: string;
   sourceUrl?: string;
   editorialStatus?: "review_pending";
@@ -106,7 +109,7 @@ export const demoRecipes: Recipe[] = [
     steps: ["Roast moong dal lightly.", "Cook rice and dal together until soft.", "Prepare a ghee tempering with pepper, cumin, ginger and cashews.", "Mix and serve warm."]
   },
   {
-    id: "chettinad-chicken", name: "Chettinad Chicken",
+    id: "chettinad-chicken", name: "Chettinad Chicken", mealRole: "main",
     description: "A bold Tamil Nadu chicken curry with roasted spices and curry leaves.",
     region: "South Indian", state: "Tamil Nadu", cuisine: "Chettinad", foodType: "non_vegetarian",
     mealTypes: ["lunch", "dinner"], prepMinutes: 20, cookMinutes: 35, servings: 4,
