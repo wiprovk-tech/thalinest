@@ -20,7 +20,9 @@ const BUCKET = 'dish-images';
 const MANIFEST = 'recipe-image-candidates.json';
 const MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const LICENSE_OK = /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i;\n\n// Search aliases improve Commons recall without relaxing the dish-name approval rule.
+const LICENSE_OK = /^(CC BY(?:-SA)? 4\.0|CC0 1\.0|Public domain|Public domain mark)/i;
+
+// Search aliases improve Commons recall without relaxing the dish-name approval rule.
 const DISH_ALIASES = {
   'Andaman Coconut Fish Curry': ['Andaman fish curry', 'coconut fish curry'],
   'Assamese Khar with Raw Papaya': ['papaya khar', 'khar Assamese'],
@@ -115,11 +117,13 @@ async function commonsCandidates(recipe) {
     if (!info || !ALLOWED_MIME.has(info.mime) || info.size > MAX_BYTES) return [];
     const meta = info.extmetadata ?? {};
     const license = plain(meta.LicenseShortName?.value);
-    const licenseUrl = plain(meta.LicenseUrl?.value);\n    const description = plain(meta.ImageDescription?.value || meta.ObjectName?.value || '');
+    const licenseUrl = plain(meta.LicenseUrl?.value);
+    const description = plain(meta.ImageDescription?.value || meta.ObjectName?.value || '');
     const artist = plain(meta.Artist?.value || meta.Credit?.value);
     if (!LICENSE_OK.test(license) || !licenseUrl || !artist || !info.url) return [];
     return [{
-      fileTitle: page.title,\n      description,
+      fileTitle: page.title,
+      description,
       descriptionPage: `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replaceAll(' ', '_'))}`,
       downloadUrl: info.thumburl || info.url,
       mime: info.mime,
@@ -164,7 +168,8 @@ async function discover() {
     source: 'Wikimedia Commons API',
     reviewInstructions: 'Inspect each candidate photograph and its file page. Set entry.approved=true and candidate.approved=true for exactly one suitable candidate per recipe. Do not approve a mismatched image.',
     entries,
-  }, null, 2) + '\n');
+  }, null, 2) + '
+');
   console.log(`Wrote ${MANIFEST}. Nothing has been uploaded or changed in the database.`);
 }
 
